@@ -5921,6 +5921,181 @@ class TestP4IrreversibleTag(RecordFixture):
                            "effect": "deletes prod rows"}])
 
 
+# ------------------- st-99 repair A: C2 owed-round check, C1 irreversible gate
+
+import test_statiker_git as _tsg  # noqa: E402  (module attr only: no re-collection)
+
+
+def _fl(fid, sev="important", ev="probe", kind="design", rnd="A1",
+        tag="VERIFIED", settled=False):
+    """A store-rendered finding line (statiker_store.py field_suffix)."""
+    s = f" (round {rnd}, {sev}, evidence {ev}, kind {kind})"
+    if settled:
+        s += " (settled)"
+    return f"- {fid} [{tag}] a finding{s} \u2014 basis: probe\n"
+
+
+C2_HEAD = ("- D1 [COMMITTED] the design \u2014 basis: probe\n"
+           "- A1 [DISPATCHED] round 1 \u2014 basis: brief\n")
+
+
+class TestSt99C2OwedRound(RecordFixture):
+    """st-99 review C2: closure agrees with round-gate — a closing
+    round carrying a live critical/important design finding with probe
+    or trace evidence is CLOSURE_ABSENT (owed_findings)."""
+
+    def _c(self, findings, close="- A1 [BIT] findings \u2014 basis: report\n",
+           extra=""):
+        return self.closure(C2_HEAD + findings + close + extra)
+
+    def test_owed_finding_bit_closure_is_absent(self):
+        v = self._c(_fl("F3"),
+                    extra="- F4 [VERIFIED] record: unit U1 CONVERGED at A1"
+                          " \u2014 basis: v\n")
+        self.assertEqual(v["verdict"], "CLOSURE_ABSENT", v)
+        self.assertEqual(v["owed_findings"], ["F3"], v)
+
+    def test_owed_finding_unit_query_is_absent_too(self):
+        v = self.closure(
+            C2_HEAD + _fl("F3") + "- A1 [BIT] f \u2014 basis: r\n"
+            "- F5 [VERIFIED] unit U1 write-set: a.txt \u2014 basis: d\n",
+            unit="U1")
+        self.assertEqual(v["verdict"], "CLOSURE_ABSENT", v)
+        self.assertEqual(v["owed_findings"], ["F3"], v)
+
+    def test_owed_finding_zero_delta_close_is_absent(self):
+        v = self._c(_fl("F3", settled=False),
+                    close="- A1 [ZERO-DELTA] clean \u2014 basis: r\n")
+        self.assertEqual(v["verdict"], "CLOSURE_ABSENT", v)
+
+    def test_control_invalidated_finding_live(self):
+        v = self._c(_fl("F3") + "- F3 [INVALIDATED] gone \u2014 basis: p\n")
+        self.assertEqual(v["verdict"], "CLOSURE_LIVE", v)
+
+    def test_control_settled_finding_live(self):
+        v = self._c(_fl("F3", tag="INVALIDATED", settled=True))
+        self.assertEqual(v["verdict"], "CLOSURE_LIVE", v)
+
+    def test_control_minor_live(self):
+        self.assertEqual(self._c(_fl("F3", sev="minor"))["verdict"],
+                         "CLOSURE_LIVE")
+
+    def test_control_judgment_evidence_live(self):
+        self.assertEqual(self._c(_fl("F3", ev="judgment"))["verdict"],
+                         "CLOSURE_LIVE")
+
+    def test_control_shadow_kind_live(self):
+        self.assertEqual(self._c(_fl("F3", kind="shadow"))["verdict"],
+                         "CLOSURE_LIVE")
+
+    def test_control_earlier_round_finding_live(self):
+        v = self.closure(
+            "- D1 [COMMITTED] the design \u2014 basis: probe\n"
+            "- A1 [DISPATCHED] round 1 \u2014 basis: brief\n"
+            + _fl("F3", rnd="A1") +
+            "- A1 [BIT] f \u2014 basis: r\n"
+            "- A2 [DISPATCHED] round 2 \u2014 basis: brief\n"
+            "- A2 [ZERO-DELTA] clean \u2014 basis: r\n")
+        self.assertEqual(v["verdict"], "CLOSURE_LIVE", v)
+
+
+class TestSt99C1IrreversibleGate(RecordFixture):
+    """st-99 review C1: a unit with an irreversible label line and no
+    go line is UNIT_IRREVERSIBLE; the go line clears it."""
+
+    BODY = (CLOSED +
+            "- F2 [VERIFIED] unit U1 write-set: a.txt \u2014 basis: d\n"
+            "- F3 [VERIFIED] unit U2 write-set: b.txt \u2014 basis: d\n"
+            "unit U1 irreversible: drops prod table\n")
+    GO = "unit U1 irreversible go: operator said go ahead, drop it\n"
+
+    def test_irreversible_without_go(self):
+        v = self.closure(self.BODY, unit="U1")
+        self.assertEqual(v["verdict"], "UNIT_IRREVERSIBLE", v)
+        self.assertEqual(v["unit"], "U1")
+        self.assertEqual(v["effects"], ["drops prod table"])
+        self.assertEqual(v["declared_write_set"], ["a.txt"])
+
+    def test_go_clears(self):
+        v = self.closure(self.BODY + self.GO, unit="U1")
+        self.assertEqual(v["verdict"], "UNIT_DISPATCHABLE", v)
+
+    def test_go_line_lints_clean(self):
+        v = self.lint(self.BODY + self.GO)
+        self.assertEqual(v["verdict"], "LINT_CLEAN", v)
+
+    def test_go_for_other_unit_does_not_clear(self):
+        v = self.closure(self.BODY + "unit U2 irreversible go: yes\n",
+                         unit="U1")
+        self.assertEqual(v["verdict"], "UNIT_IRREVERSIBLE", v)
+
+    def test_other_unit_unaffected(self):
+        v = self.closure(self.BODY, unit="U2")
+        self.assertEqual(v["verdict"], "UNIT_DISPATCHABLE", v)
+
+    def test_unknown_unit_precedes(self):
+        v = self.closure(self.BODY + "unit U9 irreversible: x\n",
+                         unit="U9")
+        self.assertEqual(v["verdict"], "UNIT_UNKNOWN", v)
+
+    def test_held_follows_irreversible(self):
+        body = self.BODY + self.GO + (
+            "- D9 [AUTO-ACCEPTED] unit U1 held: irreversible \u2014 "
+            "basis: unattended\n")
+        v = self.closure(body, unit="U1")
+        self.assertEqual(v["verdict"], "UNIT_HELD", v)
+
+
+class TestSt99C1UnitStartGate(_tsg.GitFixture):
+    """statiker_git.py unit-start consults closure --unit: a
+    UNIT_IRREVERSIBLE verdict halts it unbuilt; the go line starts it."""
+
+    def _tracker(self, extra):
+        rel = self.unit_tracker({"U1": ["src.txt"]})
+        with open(self.repo / rel, "a") as f:
+            f.write(extra)
+        return rel
+
+    def test_halts_without_go_starts_with_go(self):
+        t = self._tracker("unit U1 irreversible: drops prod table\n")
+        v = self.verdict(self.tool("unit-start", "--tracker", t,
+                                   "--unit", "U1"))
+        self.assertEqual(v["verdict"], "UNIT_GATE_BLOCKED", v)
+        self.assertEqual(v["gate"]["verdict"], "UNIT_IRREVERSIBLE", v)
+        t = self._tracker("unit U1 irreversible go: operator: go\n")
+        v = self.verdict(self.tool("unit-start", "--tracker", t,
+                                   "--unit", "U1"))
+        self.assertEqual(v["verdict"], "UNIT_START_CLEAN", v)
+
+
+class TestSt99RepairANextTexts(unittest.TestCase):
+    """st-99 review repair A: the replaced NEXT texts and the new
+    UNIT_IRREVERSIBLE registry entries, asserted verbatim."""
+
+    EXPECT = {
+        "CLOSURE_ABSENT": "the design is not closed: run statiker_store.py round-gate and follow it (an owed round, or the round's close line BIT or ZERO-DELTA) before dispatching units",
+        "ZERO_DELTA_UNCONVERGED": "only after statiker_store.py round-gate returns DESIGN_CLOSED: record each listed unit's convergence (record-scoped 'unit U<k> CONVERGED at A<n>') or its ABSENCE, then re-run closure",
+        "LOCK_COMMITTED": "the printed sha is the lock: pin the attack artifact at it with filter and dispatch the round; at the close it is the delivered pin: deliver the close",
+        "LOCK_COMMITTED_EXTRAS": "the commit landed: record the extras as a finding (at the lock, also name them as exclusions in the attack brief); never revert them",
+        "LOCK_GATE_HOLDS": "repair the holds the embedded gate verdict lists, re-run sweep, then lock again; at the close of a run that did not pass, write status FAILED first instead of repairing",
+        "PREFLIGHT_OK": "continue the run: the tracker is pinnable; record any reported in-progress operation",
+        "WORKTREE_ADDED": "give the worktree path to the brief that needs it; remove it with worktree-remove once that lane's questions are asked",
+        "UNIT_IRREVERSIBLE": "unattended: hold the unit (add --class D --tag AUTO-ACCEPTED --unit U<k> --body \"held: irreversible\") and carry it to the close; attended: name the effect to the operator, record their go verbatim with statiker_store.py label --kind irreversible-go, then re-run closure --unit",
+    }
+
+    def setUp(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import statiker_emit
+        self.emit = statiker_emit
+
+    def test_each_next_text(self):
+        for name, text in self.EXPECT.items():
+            self.assertEqual(self.emit.NEXT.get(name), text, name)
+
+    def test_unit_irreversible_route(self):
+        self.assertEqual(self.emit.ROUTES["UNIT_IRREVERSIBLE"], "surface")
+
+
 class TestP32ForeignRecordIdCollision(RecordFixture):
     """P32 (BACKLOG.md:171, F66): a basis citing ANOTHER record's ids
     resolves every cited id in THIS run's namespace by construction —

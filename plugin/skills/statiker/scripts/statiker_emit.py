@@ -143,6 +143,10 @@ ROUTES = {
     "CLOSURE_VOID": "barred",
     "ZERO_DELTA_UNCONVERGED": "barred",
     "UNIT_HELD": "barred",
+    # st-99 review C1: an irreversible unit with no recorded operator
+    # go — the tool computed it from the record; the go is the
+    # operator's, so it surfaces (attended) or holds (unattended).
+    "UNIT_IRREVERSIBLE": "surface",
     "SUSTAIN_DENIED": "barred",
     # narrow (1)
     "TRIPWIRE_FIRES": "narrow",
@@ -178,13 +182,13 @@ ROUTES = {
 # fails on a registry gap, as with ROUTES).
 NEXT = {
     # ---- proceed ----
-    "PREFLIGHT_OK": "continue the run: the tracker is pinnable; record any reported in-progress operation and the containment scope",
+    "PREFLIGHT_OK": "continue the run: the tracker is pinnable; record any reported in-progress operation",
     "STATE_CLEAN": "continue; no git operation is in progress",
     "SEAL_PATH": "use the printed paths (artifact, paths file) exactly as printed",
-    "WORKTREE_ADDED": "give the worktree path to the attack brief; remove it with worktree-remove once the round's questions are asked",
+    "WORKTREE_ADDED": "give the worktree path to the brief that needs it; remove it with worktree-remove once that lane's questions are asked",
     "WORKTREE_REMOVED": "continue; the worktree is gone",
     "LOCK_CHECK_CLEAN": "run lock-commit with the checked pathspec",
-    "LOCK_COMMITTED": "the printed sha is the lock: pin the attack artifact at it with filter and dispatch the round",
+    "LOCK_COMMITTED": "the printed sha is the lock: pin the attack artifact at it with filter and dispatch the round; at the close it is the delivered pin: deliver the close",
     "UNIT_START_CLEAN": "start the unit's work and keep the printed start_sha for unit-commit",
     "UNIT_COMMITTED": "continue; the unit commit landed",
     "LINT_CLEAN": "continue to the next record gate",
@@ -203,11 +207,11 @@ NEXT = {
     "QUOTE_BLOCK": "paste the quoted block where the record needs it and continue",
     # ---- book-and-continue ----
     "LOCK_CHECK_DROPS": "record each listed drop in the record, then run lock-commit with one --drop per drop pasted from this verdict",
-    "LOCK_COMMITTED_EXTRAS": "the lock landed: record the extras as a finding and name them as exclusions in the attack brief; never revert them",
+    "LOCK_COMMITTED_EXTRAS": "the commit landed: record the extras as a finding (at the lock, also name them as exclusions in the attack brief); never revert them",
     "UNIT_COMMITTED_EXTRAS": "the unit landed: record its landing, and record the extras as a finding",
     "UNIT_COMMITTED_RESIDUE": "the unit landed: record its landing, and record the residue as a finding triaged like a collision",
     # ---- repair-from-verdict ----
-    "LOCK_GATE_HOLDS": "repair the holds the embedded gate verdict lists, re-run sweep, then lock again",
+    "LOCK_GATE_HOLDS": "repair the holds the embedded gate verdict lists, re-run sweep, then lock again; at the close of a run that did not pass, write status FAILED first instead of repairing",
     "LINT_VIOLATIONS": "repair each listed violation in the record and re-run lint",
     "SWEEP_HOLDS": "repair each listed hold in the record and re-run sweep",
     "CLOSURE_RECORD_MALFORMED": "repair the malformed record lines listed and re-run closure",
@@ -218,9 +222,10 @@ NEXT = {
     "TRIPWIRE_RECORD_MALFORMED": "repair the malformed record lines listed and re-run tripwire",
     # ---- barred ----
     "STATE_IN_PROGRESS": "an operator git operation is in progress: leave it alone and re-run state-gate after their clearing reply",
-    "CLOSURE_ABSENT": "the design is not closed: finish the attack rounds (round-gate) and close the latest round with BIT or ZERO-DELTA before dispatching units",
+    "CLOSURE_ABSENT": "the design is not closed: run statiker_store.py round-gate and follow it (an owed round, or the round's close line BIT or ZERO-DELTA) before dispatching units",
     "CLOSURE_VOID": "a scopeless line after the closing round re-opened the design: repair the design, re-lock and attack again before any unit dispatches",
-    "ZERO_DELTA_UNCONVERGED": "record each listed unit's convergence (record-scoped 'unit U<k> CONVERGED at A<n>') or its ABSENCE, then re-run closure",
+    "ZERO_DELTA_UNCONVERGED": "only after statiker_store.py round-gate returns DESIGN_CLOSED: record each listed unit's convergence (record-scoped 'unit U<k> CONVERGED at A<n>') or its ABSENCE, then re-run closure",
+    "UNIT_IRREVERSIBLE": "unattended: hold the unit (add --class D --tag AUTO-ACCEPTED --unit U<k> --body \"held: irreversible\") and carry it to the close; attended: name the effect to the operator, record their go verbatim with statiker_store.py label --kind irreversible-go, then re-run closure --unit",
     "UNIT_HELD": "the unit has an unresolved hold entry: resolve it with a new line under that id, then re-run closure --unit",
     "SUSTAIN_DENIED": "superseded for store-written records by statiker_store.py round-gate; on an old record, do not open the round",
     "SKILL_VERSION_HOLD": "stop this desk; restart on a skill version that matches the record's",

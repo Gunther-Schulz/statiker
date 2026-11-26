@@ -529,6 +529,12 @@ def run_battery(git_script, record_script, root):
         "- F4 [VERIFIED] unit U3 write-set: src/a.txt — basis: design\n"
         "- D3 [AUTO-ACCEPTED] unit U4 gap: no write-set decided — "
         "basis: report\n")
+    # st-99 review C1: an irreversible unit with no recorded go —
+    # drives UNIT_IRREVERSIBLE
+    (repo / "irrev.md").write_text(
+        CLOSED_TRACKER +
+        "- F2 [VERIFIED] unit U1 write-set: src/a.txt — basis: design\n"
+        "unit U1 irreversible: drops prod table\n")
     tracker_abs = str(repo / TRACKER_REL)
 
     def append_tracker():
@@ -931,6 +937,8 @@ def run_battery(git_script, record_script, root):
         # waves.md's U1 is a genuinely KNOWN, non-held unit — drives
         # UNIT_DISPATCHABLE now that an unscoped id no longer does
         ("record", "closure", ["closure", "--tracker", str(repo / "waves.md"),
+                               "--unit", "U1"], repo, None, None),
+        ("record", "closure", ["closure", "--tracker", str(repo / "irrev.md"),
                                "--unit", "U1"], repo, None, None),
         # unconv.md's pre-close unit D-line lacks a CONVERGED/ABSENCE
         # record — drives ZERO_DELTA_UNCONVERGED (st-85 tool half)

@@ -623,6 +623,17 @@ HOLD_COLON_RE = re.compile(r"(?i)(?<![A-Za-z])(?:hold|held)s?\s*:")
 # rather than an oversight); unattended enforcement stays the hold
 # entry (HOLD_EXACT_RE), unchanged by this line's presence.
 IRREVERSIBLE_EXACT_RE = re.compile(r"^unit U(\d+) irreversible: (\S.*)$")
+# st-99 review C1: the operator's recorded go for an irreversible unit —
+# a column-0 label line, the irreversible line's sibling (store label
+# --kind irreversible-go). `irreversible go:` never matches the
+# `irreversible:` form above, so the two cannot shadow each other.
+IRREVERSIBLE_GO_RE = re.compile(r"^unit U(\d+) irreversible go: (\S.*)$")
+# st-99 review C2: the store-rendered finding-field suffix that
+# round-gate's `qualifies` reads from the event, read here from the
+# rendered line (statiker_store.py field_suffix, optional ` (settled)`).
+OWED_SUFFIX_RE = re.compile(
+    r" \(round (A\d+), (?:critical|important), evidence (?:probe|trace), "
+    r"kind design\)(?: \(settled\))?$")
 BACKTICK_RE = re.compile(r"`[^`]*`")
 # the write-set token gets the same positional near-miss treatment as
 # the scope opener (SCOPE_NEAR_RE/SCOPE_EXACT_RE, above): a wrong-case,
@@ -2316,7 +2327,8 @@ def cmd_closure(args):
         # and fell through to UNIT_DISPATCHABLE — a silent hold-clear
         finish("USAGE_ERROR", 3,
                error=f"--unit must match U<k>, got {args.unit!r}")
-    entries, violations, meta, reach = parse_tracker(load(args.tracker))
+    tracker_text = load(args.tracker)
+    entries, violations, meta, reach = parse_tracker(tracker_text)
     # st-84: the resume record gate's FIRST check, same as sweep's —
     # an older desk over a newer record proceeds no further.
     mismatch = skill_version_hold(reach)
@@ -2359,6 +2371,26 @@ def cmd_closure(args):
                last_a=f"{closing.id} [{closing.tag}]", **late)
     design_amending = []
     latest = latest_by_id(entries)
+    # st-99 review C2: the same predicate as statiker_store.py
+    # round-gate's ROUND_OWED, read from the rendered field suffix — a
+    # closing round carrying a live critical/important design finding
+    # with probe or trace evidence has not closed the design.
+    first_line = {}
+    for e in entries:
+        if e.cls == "F":
+            first_line.setdefault(e.id, e)
+    owed = []
+    for fid, e in first_line.items():
+        m = OWED_SUFFIX_RE.search(e.body)
+        if m and m.group(1) == closing.id and latest[fid].tag != "INVALIDATED":
+            owed.append(fid)
+    if owed:
+        say(f"closure CLOSURE_ABSENT: round {closing.id} carries live "
+            f"critical/important design finding(s) with probe or trace "
+            f"evidence: {', '.join(owed)} (round-gate: ROUND_OWED)")
+        finish("CLOSURE_ABSENT", 2,
+               last_a=f"{closing.id} [{closing.tag}]",
+               owed_findings=owed, **late)
     if closing.tag == "BIT":
         # P27 (BACKLOG; run-2 A6, F118): design CONSEQUENCE, not
         # finding PRESENCE — a terminal [BIT] round whose disposition
@@ -2518,6 +2550,19 @@ def cmd_closure(args):
     if args.unit not in known_units_of(entries):
         finish("UNIT_UNKNOWN", 2, unit=args.unit,
               declared_write_set=declared_write_set, **late)
+
+    # st-99 review C1: an irreversible unit starts only on the
+    # operator's recorded go (label line, same read as the sweep's
+    # irreversible_units field).
+    effects = [r["effect"] for r in reach["irreversible_units"]
+               if r["unit"] == args.unit]
+    if effects and not any(
+            (m := IRREVERSIBLE_GO_RE.match(l)) and f"U{m.group(1)}" == args.unit
+            for l in split_lines(tracker_text)):
+        say(f"closure UNIT_IRREVERSIBLE: {args.unit} carries an "
+            f"irreversible effect with no recorded operator go")
+        finish("UNIT_IRREVERSIBLE", 2, unit=args.unit, effects=effects,
+               declared_write_set=declared_write_set, **late)
 
     hold_prefix = f"unit {args.unit} held: "
     held = [e for (u, e) in unit_lines
