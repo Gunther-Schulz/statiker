@@ -36,10 +36,14 @@ Within the scope only:
   still prose. A consumer nobody checked is a finding; a scope
   dimension the key omits is the classic one.
 
-SCOPE is either the whole design (round 1) or the repair delta plus
-the interfaces of what changed (later rounds). Do not attack outside
-it. A SETTLED finding is not raised again unless you bring evidence of
-a different kind than the one that settled it, and you say which.
+SCOPE is the whole design, in every round. A SETTLED finding is not
+raised again unless you bring evidence of a different kind than the
+one that settled it, and you say which.
+
+If your brief says SHADOW, you are the read-only comparison lane: read
+the documents, execute nothing, and return in the same form. Your
+`probe` evidence is then unavailable; use `trace` or mark the verdict
+`unmeasured`.
 
 ## Your return, in this order
 
