@@ -731,6 +731,34 @@ class TestLabelVerb(Fixture):
         # a label before any cycle opens Cycle 1, as an entry does
         self.assertLess(t.index("## Cycle 1"), t.index("INTENT: late"))
 
+    def test_irreversible_go_arm(self):
+        self.init()
+        v, rc = self.label("--kind", "irreversible-go", "--unit", "U2",
+                           "--text", "go ahead, drop it [PENDING]")
+        self.assertEqual((v["verdict"], rc), ("LABEL_WRITTEN", 0), v)
+        self.assertEqual(v["label"], "irreversible-go")
+        self.assertTrue(v["next"].strip())
+        lint = self.rendered_lint()
+        self.assertEqual(lint["verdict"], "LINT_CLEAN", lint)
+        self.assertIn("\nunit U2 irreversible go: go ahead, drop it pending\n",
+                      self.md.read_text())
+
+    def test_irreversible_go_refusals(self):
+        self.init()
+        before = self.rec.read_bytes()
+        for args, code in (
+                (("--text", "go"), "label-missing"),
+                (("--unit", "U1"), "text-empty"),
+                (("--unit", "u1", "--text", "go"), "unit"),
+                (("--unit", "U1", "--text", "a\nb"), "text-multiline"),
+                (("--unit", "U1", "--text", "go", "--sha", "abc1234"),
+                 "label-extra")):
+            with self.subTest(args=args):
+                v, rc = self.label("--kind", "irreversible-go", *args)
+                self.assertEqual((v["verdict"], rc), ("REFUSED", 2), v)
+                self.assertIn(code, self.codes_of(v))
+                self.assertEqual(self.rec.read_bytes(), before)
+
     def test_label_closes_the_head(self):
         self.init()
         self.label("--kind", "intent", "--text", "x")

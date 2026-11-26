@@ -24,6 +24,9 @@ rebuild proceeds.
            [--settled]                      F INVALIDATED only
   label    --record P --kind intent --text T          INTENT: <T>
            --kind irreversible --unit U<k> --text T   unit U<k> irreversible: <T>
+           --kind irreversible-go --unit U<k> --text T
+                                   unit U<k> irreversible go: <T>
+                                   (the operator's words)
            --kind containment --text <path>           CONTAINMENT: <path>
            --kind landed --unit U<k>
                 (--sha <7-40 hex> | --already-present)
@@ -75,7 +78,8 @@ SCOPE_OPENER_RE = re.compile(r"(?i)^\s*(units?\s+U\d|record\s*:)")
 ABSENCE_BODY_RE = re.compile(r"^unit U[1-9]\d* ABSENCE — \S"
                              r"|^unit U[1-9]\d* CONVERGED at A[1-9]\d*$")
 SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
-LABEL_KINDS = ("intent", "irreversible", "containment", "landed")
+LABEL_KINDS = ("intent", "irreversible", "irreversible-go", "containment",
+               "landed")
 UNIT_RE = re.compile(r"^U[1-9]\d*$")
 ID_RE = re.compile(r"^([FDRAV])([1-9]\d*)$")
 BUDGET_RE = re.compile(
@@ -341,6 +345,7 @@ def build_label(a):
             f"use one of: {', '.join(LABEL_KINDS)}"))
         raise Refusal(problems)
     allowed = {"intent": {"text"}, "irreversible": {"unit", "text"},
+               "irreversible-go": {"unit", "text"},
                "containment": {"text"},
                "landed": {"unit", "sha", "already_present"}}[kind]
     given = {"text": a.text, "unit": a.unit, "sha": a.sha,
@@ -351,7 +356,7 @@ def build_label(a):
         problems.append(problem(
             "label-extra", f"{', '.join(extra)} does not belong to a "
             f"{kind} label", "drop it"))
-    if kind in ("irreversible", "landed"):
+    if kind in ("irreversible", "irreversible-go", "landed"):
         if a.unit is None:
             problems.append(problem(
                 "label-missing", f"a {kind} label needs --unit U<k>",
@@ -379,7 +384,8 @@ def build_label(a):
                 "landed-sha", f"{a.sha!r} is not a 7-40 character hex sha",
                 "paste the commit sha from the git tool's verdict"))
         event["sha"] = a.sha if a.sha is not None else "already-present"
-    if a.unit is not None and kind in ("irreversible", "landed"):
+    if a.unit is not None and kind in ("irreversible", "irreversible-go",
+                                       "landed"):
         event["unit"] = a.unit
     if problems:
         raise Refusal(problems)
@@ -573,6 +579,9 @@ def render(events):
                 out.append(f"INTENT: {defang(e['text'])}")
             elif k == "irreversible":
                 out.append(f"unit {e['unit']} irreversible: "
+                           f"{defang(e['text'])}")
+            elif k == "irreversible-go":
+                out.append(f"unit {e['unit']} irreversible go: "
                            f"{defang(e['text'])}")
             elif k == "containment":
                 out.append(f"CONTAINMENT: {defang(e['text'])}")
