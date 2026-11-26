@@ -14,8 +14,9 @@ rebuild proceeds.
   cycle    --record P                 opens the next `## Cycle <n>`
   add      --record P --class F|D|R|A|V --tag TAG --body B --basis X
            [--id <C><n>] [--unit U<k> | --record-scope]
-                (--record-scope also takes the body
-                 `unit U<k> ABSENCE — <why>`)
+                (--record-scope also takes the bodies
+                 `unit U<k> ABSENCE — <why>` and
+                 `unit U<k> CONVERGED at A<n>`)
            [--round A<n> --severity critical|important|minor
             --evidence probe|trace|contradiction|judgment
             --kind design|record|shadow]    a NEW F finding's fields,
@@ -68,7 +69,11 @@ _ALL_TAGS = sorted({t for ts in CLASS_TAGS.values() for t in ts} | {"READY"},
 TAG_LITERAL_RE = re.compile(
     r"\[\s*(" + "|".join(map(re.escape, _ALL_TAGS)) + r")\s*\]", re.I)
 SCOPE_OPENER_RE = re.compile(r"(?i)^\s*(units?\s+U\d|record\s*:)")
-ABSENCE_BODY_RE = re.compile(r"^unit U[1-9]\d* ABSENCE — \S")
+# the two record-scoped unit forms closure reads (statiker_record.py
+# RECORD_ABSENCE_RE, RECORD_CONVERGED_RE): the only bodies that may open
+# `unit U<k>` under --record-scope
+ABSENCE_BODY_RE = re.compile(r"^unit U[1-9]\d* ABSENCE — \S"
+                             r"|^unit U[1-9]\d* CONVERGED at A[1-9]\d*$")
 SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 LABEL_KINDS = ("intent", "irreversible", "containment", "landed")
 UNIT_RE = re.compile(r"^U[1-9]\d*$")

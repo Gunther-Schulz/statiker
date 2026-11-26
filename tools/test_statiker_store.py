@@ -764,7 +764,8 @@ class TestAbsenceForm(Fixture):
 
     def test_closure_shows_absence_unit(self):
         self.init()
-        self.add("D", "COMMITTED", "unit U1 plan", "F1", "--unit", "U1")
+        v, _ = self.add("D", "COMMITTED", "plan", "F1", "--unit", "U1")
+        self.assertEqual(v["verdict"], "ENTRY_WRITTEN", v)
         self.add("F", "VERIFIED", "unit U1 ABSENCE — nothing to build",
                  "checked", "--record-scope")
         self.add("A", "DISPATCHED", "round 1", "brief")
@@ -777,14 +778,59 @@ class TestAbsenceForm(Fixture):
         # control: the same design without the ABSENCE line lists none
         self.rec.unlink()
         self.init()
-        self.add("D", "COMMITTED", "unit U1 plan", "F1", "--unit", "U1")
+        v, _ = self.add("D", "COMMITTED", "plan", "F1", "--unit", "U1")
+        self.assertEqual(v["verdict"], "ENTRY_WRITTEN", v)
         self.add("A", "DISPATCHED", "round 1", "brief")
         self.add("A", "ZERO-DELTA", "nothing", "report", "--id", "A1")
         self.store("render", "--record", str(self.rec), "--out",
                    str(self.md))
         v = run(RECORD, ["closure", "--tracker", str(self.md)], self.dir)[0]
-        self.assertEqual((v["verdict"], v["absence_units"]),
-                         ("CLOSURE_LIVE", []), v)
+        # without ABSENCE or CONVERGED the unit is unconverged: the
+        # closure bars it (statiker_record.py unconverged_units_at_close)
+        self.assertEqual((v["verdict"], v["unconverged"]),
+                         ("ZERO_DELTA_UNCONVERGED", ["U1"]), v)
+
+
+class TestConvergedForm(Fixture):
+    """The second body-scope exemption: `unit U<k> CONVERGED at A<n>`
+    with --record-scope, the per-unit record the closure reads before
+    any unit dispatches (SKILL.md, The attack, stop rule)."""
+
+    def closed_design(self):
+        self.init()
+        v, _ = self.add("D", "COMMITTED", "plan", "F1", "--unit", "U1")
+        self.assertEqual(v["verdict"], "ENTRY_WRITTEN", v)
+        self.add("A", "DISPATCHED", "round 1", "brief")
+        self.add("A", "ZERO-DELTA", "nothing", "report", "--id", "A1")
+
+    def closure(self):
+        self.store("render", "--record", str(self.rec), "--out",
+                   str(self.md))
+        return run(RECORD, ["closure", "--tracker", str(self.md)],
+                   self.dir)[0]
+
+    def test_converged_clears_the_unconverged_hold(self):
+        self.closed_design()
+        self.assertEqual(self.closure()["verdict"], "ZERO_DELTA_UNCONVERGED")
+        v, _ = self.add("F", "VERIFIED", "unit U1 CONVERGED at A1",
+                        "round-gate DESIGN_CLOSED", "--record-scope")
+        self.assertEqual(v["verdict"], "ENTRY_WRITTEN", v)
+        self.assertEqual(self.closure()["verdict"], "CLOSURE_LIVE")
+        self.assertEqual(self.rendered_lint()["verdict"], "LINT_CLEAN")
+
+    def test_refusals(self):
+        self.init()
+        before = self.rec.read_bytes()
+        for args, body in (
+                ((), "unit U1 CONVERGED at A1"),
+                (("--record-scope",), "unit U1 CONVERGED at A1 mostly"),
+                (("--record-scope",), "unit U1 CONVERGED at"),
+                (("--record-scope",), "unit U1 converged at A1"),
+                (("--record-scope",), "unit U1 CONVERGED at A0")):
+            with self.subTest(args=args, body=body):
+                v, _ = self.add("F", "VERIFIED", body, "x", *args)
+                self.assertEqual(v["verdict"], "REFUSED", v)
+                self.assertEqual(self.rec.read_bytes(), before)
 
 
 class TestVerdictContract(Fixture):
