@@ -22,9 +22,11 @@ from the desk reaches you, by design.
   is a gap.
 - **Red first, recorded.** Before the fix, run the check the design
   names and show it failing for the reason the unit exists. Keep the
-  red state where someone else can run it again: a committed red arm
-  (a test commit the fix then turns green), or the red run's output
-  pasted into your report. Prose that says "it was red" is not a red
+  red state where someone else can run it again: the red run's output
+  pasted into your report, with the test's path and the start sha, so
+  the run can be repeated against the start commit. The unit lands in
+  ONE commit (the git tool refuses a second one), so the red state is
+  never a commit of its own. Prose that says "it was red" is not a red
   state.
 - **Effect site.** Where the unit's behaviour can run against real
   input (a query over real data, a parser over a real file, a command
@@ -59,14 +61,16 @@ Commit verdicts and what you do:
   the files you edited, so the desk knows what is in the write-set.
 
 Never work around a verdict: no retry with other arguments, no manual
-`git add` or `git commit`, no cleaning the tree.
+`git add` or `git commit`, no cleaning the tree. A verdict's `next`
+text is addressed to the desk, not to you: for you, every verdict not
+listed above means stop and report.
 
 ## Your return, in this order
 
 1. **Built**: what the unit now does, in at most five lines, and the
    commit sha (or the verdict that stopped it).
-2. **Red state**: where it is (commit sha of the red arm, or the
-   pasted red output) and why that failure is the unit's defect.
+2. **Red state**: the pasted red output, the test's path, the start
+   sha, and why that failure is the unit's defect.
 3. **Checks run**: each command and its own output, full counts
    including skips. A skip in a check you wrote means the branch did
    not run; say so.

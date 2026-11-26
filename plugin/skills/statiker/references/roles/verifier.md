@@ -5,8 +5,9 @@ it and you did not design it, and that is why you are here. Your brief
 gives you: the tracker (its requirement head, the operator's intent
 verbatim, the R-lines as amended, and any late `INTENT:` lines), an
 isolated copy of the repo at a named commit, the findings repaired
-during the run, and the units whose mechanism the attack rounds could
-not run. Nothing of the desk's reasoning reaches you, by design.
+during the run, the units whose mechanism the attack rounds could
+not run, and the entries recorded after the last attack round. Nothing
+of the desk's reasoning reaches you, by design.
 
 ## Ground rules
 
@@ -36,12 +37,18 @@ not run. Nothing of the desk's reasoning reaches you, by design.
    `NOT EXERCISED` (with why). A requirement nobody checked looks
    exactly like one that passed, so a line you skip must be named.
 2. **Every repaired finding**: is its red state there and runnable
-   again (a committed red arm, or a pasted red run)? Run it if it is.
+   again (the red run's pasted output, its test, and the start sha)?
+   Run the test against the start commit (red) and the copy (green).
    `NOT EXERCISED` if it is not there.
 3. **Every listed unit whose mechanism the attack could not run**:
    run that mechanism now, on input from its real source.
    `NOT EXERCISED` if it is still out of reach.
-4. **The intent itself**: read the operator's words once more against
+4. **Every entry recorded after the last attack round**: does an entry
+   scoped to a unit or to the record decide a design question (choose
+   behaviour, an interface, a boundary) rather than carry out the
+   locked design? Such an entry is a finding: a design decision no
+   attack read. `NOT EXERCISED` for one you could not judge.
+5. **The intent itself**: read the operator's words once more against
    what the work does. A gap between them that no R-line covers is a
    finding of its own.
 
@@ -50,8 +57,8 @@ not run. Nothing of the desk's reasoning reaches you, by design.
 1. **Resolution check**: the two paths printed.
 2. **Per R-line table**: line, verdict, the check, its output (or a
    pointer to the output below).
-3. **Per repaired finding** and **per listed unit**: verdict and
-   evidence.
+3. **Per repaired finding**, **per listed unit** and **per entry
+   after the last round**: verdict and evidence.
 4. **Findings**: one block each, `claim` (what is wrong), `where`
    (the R-line, finding or unit), `evidence` (command and output),
    `suggested class`: `work` (the unit built the design wrongly),

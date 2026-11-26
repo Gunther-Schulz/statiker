@@ -154,9 +154,10 @@ in one sitting, so each round attacks less. Each unit records:
 - the reversibility of its EFFECT, not its diff: a unit whose green
   state includes something git cannot undo (a migration, an external
   write, a send, a deletion outside the write-set) takes
-  `label --kind irreversible --unit U<k> --text <effect>`. Unattended,
-  such a unit never dispatches; it rides the close. Attended, it
-  dispatches once the operator has the effect named.
+  `label --kind irreversible --unit U<k> --text <effect>`. `closure
+  --unit` then holds it until the operator's go is recorded verbatim:
+  `label --kind irreversible-go --unit U<k> --text <their words>`.
+  Unattended, nobody gives that go: the unit rides the close.
 
 A unit whose mechanism the attack cannot run on real input (an
 authority-gated act, a source the desk cannot reach) records that
@@ -169,7 +170,9 @@ no live entry resting on an invalidated one. Then `status --status
 
 1. `lock-check --tracker <md> --lock-set <jsonl>`.
 2. `lock-commit` with the same arguments, `-m <msg>`, and one
-   `--drop` per drop the check recorded, pasted from its verdict.
+   `--drop` per drop the check listed, pasted from its verdict, each
+   drop first recorded `add --class F --tag VERIFIED --record-scope
+   --body "lock drop: <path> (<reason>)"`.
 
 `LOCK_COMMITTED`'s sha is the lock. The locked design IS the record
 at that commit. Nothing outside the pathspec is committed: the
@@ -216,17 +219,22 @@ sustain a round. They show what execution buys.
 2. Record each finding: `add --class F --tag PENDING --round A<n>
    --severity <s> --evidence <e> --kind design|record|shadow --body
    <claim> --basis <the attacker's evidence, quoted>`. The severity
-   is the attacker's; contest it, never downgrade it.
+   is the attacker's; contest it, never downgrade it. A finding
+   returned `UNMEASURED:` that would be Important or Critical is
+   measured by the desk (a leg) before it is recorded, and recorded
+   with the evidence the measurement returned.
 3. Resolve each: `VERIFIED` (accepted), or contested with `add --id
    F<n> --tag INVALIDATED --settled` and a basis of a DIFFERENT kind
    than the attacker's (a probe answers a trace, a trace answers a
    judgment). Settled findings travel to every later round and are
-   not raised again without new evidence.
+   not raised again without new evidence. A basis cites standing
+   findings; a settled one is cited by its evidence, never its id.
 4. Once both lanes have returned and every finding is resolved,
-   close the round: `add --class A --id A<n> --tag BIT` if any
-   finding stands, else `ZERO-DELTA`; `VOID` if the round cannot
-   count (wrong artifact, dead lane). Findings belong before this
-   line: a live scopeless entry after it voids the closure.
+   close the round: `add --class A --id A<n> --tag BIT` if an
+   attacker finding stands (shadow findings alone never make it BIT),
+   else `ZERO-DELTA`; `VOID` if the round cannot count (wrong
+   artifact, dead lane). Findings belong before this line: a live
+   scopeless entry after it voids the closure.
 5. `worktree-remove --path <worktree>` once its questions are asked.
 
 **Stop rule.** `statiker_store.py round-gate --record <jsonl>`.
@@ -235,10 +243,10 @@ executed probe or a fully cited trace stands; repair it, re-lock,
 attack the whole design again. `DESIGN_CLOSED`: no such finding;
 record each unit `add --class F --tag VERIFIED --record-scope --body
 "unit U<k> CONVERGED at A<n>"` (a unit with an ABSENCE entry needs
-none), and fix each listed finding below that bar with its own
-red-first test,
-recorded as a `--unit U<k>` decision (never scopeless, which would
-reopen the design), and proceed. `ROUNDS_SPENT`: the budget is gone
+none), set `status --status in-progress --phase implement`, and fix
+each `open_below_bar` finding (every round's) with its own red-first
+test, recorded as a `--unit U<k>` decision (never scopeless, which
+would reopen the design). `ROUNDS_SPENT`: the budget is gone
 with such a finding open; stop and report. Run speed comes from
 smaller units, never from fewer rounds.
 
@@ -264,7 +272,8 @@ On return, record the landing: `label --kind landed --unit U<k>
 --sha <sha>` (or `--already-present`). A return that did not land
 is an F-line `--record-scope` quoting the verdict line, plus a hold:
 `add --class D --tag AUTO-ACCEPTED --unit U<k> --body "held:
-<reason>"`.
+<reason>"`. A hold is released by a new line under its own id: `add
+--id D<n> --tag COMMITTED --unit U<k> --body "cleared: <reason>"`.
 
 Triage a reported gap on arrival. Unit-local: record the decision
 `D` `AUTO-ACCEPTED --unit U<k> --body "gap: <decision>"` and
@@ -276,21 +285,25 @@ closure; stop the siblings resting on it, re-enter the design once.
 
 When every unit has landed or is held, and `sweep` and `closure` come
 back clean: dispatch one verifier on an isolated copy at a recorded
-sha. Record `add --class F --tag VERIFIED --record-scope --body
-"verify leg reads at <sha>"` and `status --phase verify`.
+sha (`worktree-add --sha <sha> --path <outside every repo>`). Record
+`add --class F --tag VERIFIED --record-scope --body "verify leg reads
+at <sha>"` and `status --phase verify`.
 
 The brief carries: the role file's absolute path
 (`references/roles/verifier.md`), the tracker, the copy's path and
-sha, the repaired findings, the ABSENCE units, the by-product paths
-the repo's checks write (to the file `seal-path --tracker <md>
---round verify` prints, before dispatch), and the read-only tail.
-Never the desk's reasoning.
+sha, the repaired findings, the ABSENCE units, `closure`'s
+`post_closure` entries, the by-product paths the repo's checks write
+(to the file `seal-path --tracker <md> --round verify` prints, before
+dispatch), and the read-only tail. Never the desk's reasoning.
 
-On return, in the same turn: `verify-gate --tracker <md> --sha <the
-recorded sha>`, then the V-line: `add --class V --tag PASSED` (every
-R-line met, or its non-exercise carried as a named `AUTO-ACCEPTED`)
-or `--tag "ISSUES FOUND"`. Remove only the by-product paths the
-paths file lists as absent before.
+On return, in the same turn: check the verifier's resolution pair (a
+path inside the copy, the original outside it; otherwise the leg
+graded the wrong tree and re-runs), `verify-gate --tracker <md> --sha
+<the recorded sha>`, then the V-line: `add --class V --tag PASSED`
+(every R-line met, or its non-exercise carried as a named
+`AUTO-ACCEPTED`) or `--tag "ISSUES FOUND"`. Remove only the by-product
+paths the paths file lists as absent before, then the copy
+(`worktree-remove`).
 
 Classify each issue before any repair; the class sets the route:
 WORK (re-dispatch the unit), DESIGN (the premise's scopeless
@@ -311,15 +324,19 @@ returns to unattended.
 
 The budget at `init` (`cycles / rounds / verify`) is a declared
 bound. A bound reached is a stop-and-report: what was reached, the
-cause, and what remains. A turn ends only on a stopped run: a
+cause, and what remains. A run that ends without PASSED (a bound
+reached, `ROUNDS_SPENT`, a halted lock, the operator's call) writes
+`status --status FAILED` before its close. A turn ends only on a stopped run: a
 dispatch awaiting return with no other desk work owed, a hold the
 desk cannot clear, an operator decision, or the close.
 
 ## Close
 
 At the verdict that ends the run (PASSED, FAILED, or the operator's
-call): `status --status COMPLETE` over a PASSED verdict, FAILED kept
-otherwise. Render, then pin: `lock-commit --tracker <md> --lock-set
+call): `status --status COMPLETE` over a PASSED verdict; otherwise
+`status --status FAILED`, written before the pin, because the lock
+gate holds on open `PENDING` entries under any other status and those
+entries belong in the close report, unrepaired. Render, then pin: `lock-commit --tracker <md> --lock-set
 <jsonl> -m <msg>`. Deliver the close report:
 
 - the verdict and its evidence;

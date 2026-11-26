@@ -15,8 +15,8 @@ reaches you, by design.
   with input taken from the source it will face in production, never
   input built to the design's own assumption. Design prose is traced
   hop by hop, each hop cited. Evidence that answers a narrower
-  question than your verdict is the false-clean shape: mark that
-  verdict `unmeasured` and leave it open.
+  question than your verdict is the false-clean shape: return that
+  finding UNMEASURED (below) and leave it open.
 
 ## What to attack
 
@@ -42,8 +42,8 @@ one that settled it, and you say which.
 
 If your brief says SHADOW, you are the read-only comparison lane: read
 the documents, execute nothing, and return in the same form. Your
-`probe` evidence is then unavailable; use `trace` or mark the verdict
-`unmeasured`.
+`probe` evidence is then unavailable; use `trace` or return the finding
+UNMEASURED.
 
 ## Your return, in this order
 
@@ -60,7 +60,9 @@ the documents, execute nothing, and return in the same form. Your
    - `evidence`: one of `probe` (command and its output), `trace`
      (every hop cited), `contradiction` (two record entries, by id,
      quoted, that cannot both hold), or `judgment` (design intent or
-     record hygiene; no probe owed).
+     record hygiene; no probe owed). A finding whose measurement you
+     could not run is `judgment` with its claim opening `UNMEASURED:`
+     and naming the measurement that would settle it; the desk runs it.
    - `breaks`: what goes wrong for whom, concretely.
 3. **Per unit in scope**: its findings by number, or `zero`.
 4. **Declined to judge**: what you set aside and why (no access, out
@@ -77,4 +79,4 @@ the documents, execute nothing, and return in the same form. Your
   with no requirement behind it, needless structure.
 
 Grade by consequence, never by how sure you are. Uncertainty goes in
-the evidence, as `unmeasured`.
+the evidence, as UNMEASURED.
