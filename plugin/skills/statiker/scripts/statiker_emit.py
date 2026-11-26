@@ -169,3 +169,100 @@ ROUTES = {
     # the older desk neither proceeds nor surfaces a choice.
     "SKILL_VERSION_HOLD": "barred",
 }
+
+
+# st-99 D10: the `next` table beside ROUTES — one entry per ROUTES key
+# (a test pins key equality), each a one-line imperative naming what the
+# desk does after the verdict. Both old scripts' finish() stamp it
+# right after `route`; a name the table lacks stamps "" (emission never
+# fails on a registry gap, as with ROUTES).
+NEXT = {
+    # ---- proceed ----
+    "PREFLIGHT_OK": "continue the run; the tracker is pinned and the repo state is clean",
+    "STATE_CLEAN": "continue; no git operation is in progress",
+    "SEAL_PATH": "use the printed path as the seal location and continue",
+    "WORKTREE_ADDED": "work in the added worktree path and continue",
+    "WORKTREE_REMOVED": "continue; the worktree is gone",
+    "LOCK_CHECK_CLEAN": "run lock-commit with the checked pathspec",
+    "LOCK_COMMITTED": "continue; the lock commit landed",
+    "UNIT_START_CLEAN": "start the unit's work and keep the printed start_sha for unit-commit",
+    "UNIT_COMMITTED": "continue; the unit commit landed",
+    "LINT_CLEAN": "continue to the next record gate",
+    "SWEEP_CLEAN": "continue to the next record gate",
+    "CLOSURE_LIVE": "continue; the closure gate is open",
+    "UNIT_DISPATCHABLE": "dispatch the unit",
+    "WAVES_COMPUTED": "dispatch the listed waves in order",
+    "TREND_COMPUTED": "read the trend and continue",
+    "TREND_NO_ROUNDS": "continue; there are no rounds to trend yet",
+    "SUSTAIN_OK": "the round may be sustained; continue",
+    "SUSTAIN_NOT_APPLICABLE": "continue; the sustain gate does not apply here",
+    "TRIPWIRE_SILENT": "continue; the tripwire did not fire",
+    "ARTIFACT_WRITTEN": "use the written artifact and continue",
+    "PINNED_APPEND_ONLY": "continue; the pinned text was only appended to",
+    "VERIFY_COPY_CLEAN": "continue to verify on the copy",
+    "QUOTE_BLOCK": "paste the quoted block where the record needs it and continue",
+    # ---- book-and-continue ----
+    "LOCK_CHECK_DROPS": "record the listed drops as an item, acknowledge them, and continue to lock-commit",
+    "LOCK_COMMITTED_EXTRAS": "record the listed extras as an item and continue",
+    "UNIT_COMMITTED_EXTRAS": "record the listed extras as an item and continue",
+    "UNIT_COMMITTED_RESIDUE": "record the listed residue as an item and continue",
+    # ---- repair-from-verdict ----
+    "LOCK_GATE_HOLDS": "repair what the gate lists in the record and re-run lock-check",
+    "LINT_VIOLATIONS": "repair each listed violation in the record and re-run lint",
+    "SWEEP_HOLDS": "repair each listed hold in the record and re-run sweep",
+    "CLOSURE_RECORD_MALFORMED": "repair the malformed record lines listed and re-run closure",
+    "CLOSURE_LEAVINGS_HOLD": "repair the listed leavings in the record and re-run closure",
+    "WAVES_RECORD_MALFORMED": "repair the malformed record lines listed and re-run waves",
+    "TREND_RECORD_MALFORMED": "repair the malformed record lines listed and re-run trend",
+    "SUSTAIN_RECORD_MALFORMED": "repair the malformed record lines listed and re-run sustain",
+    "TRIPWIRE_RECORD_MALFORMED": "repair the malformed record lines listed and re-run tripwire",
+    # ---- barred ----
+    "STATE_IN_PROGRESS": "wait until the listed git operations finish or are resolved, then re-run",
+    "CLOSURE_ABSENT": "write the closure record the gate requires before closing, then re-run closure",
+    "CLOSURE_VOID": "re-open the work the post-closure invalidation voided and re-close it before relying on the closure",
+    "ZERO_DELTA_UNCONVERGED": "do not close the cycle; produce a converging round or take the stall to the operator",
+    "UNIT_HELD": "resolve the hold the verdict names before dispatching the unit",
+    "SUSTAIN_DENIED": "do not sustain the round; quote the verdict in the round-open line and continue without sustaining",
+    "SKILL_VERSION_HOLD": "stop this desk; restart on a skill version that matches the record's",
+    # ---- narrow ----
+    "TRIPWIRE_FIRES": "narrow the scope as the tripwire lists and continue on the narrower scope",
+    # ---- triage ----
+    "UNIT_NO_DIFF_VS_HEAD": "classify the case first: the unit changed nothing versus HEAD, so decide whether it was already done or failed to write",
+    "VERIFY_COPY_STALE": "classify the case first: decide whether the copy is out of date or the source moved, then refresh the copy",
+    # ---- surface ----
+    "PREFLIGHT_UNPINNABLE_TRACKER": "take it to the operator: the tracker cannot be pinned; report the listed tracker path and wait",
+    "PREFLIGHT_CONTAINMENT_HOLD": "take it to the operator: the containment scope does not cover the run's requirements; report the listed gap and wait",
+    "PINNED_REWRITTEN": "take it to the operator: pinned text was rewritten, not appended; report what changed and wait",
+    # ---- halt ----
+    "HALT_STATE": "stop; finish or abort the listed git operations, then re-run",
+    "HALT_TRACKER_COLLISION": "stop; the tracker path collides with the listed change, resolve it and re-run",
+    "HALT_TRACKER_UNPINNABLE": "stop; the tracker path cannot be pinned, fix the path and re-run",
+    "HALT_DROPS_STALE": "stop; re-run lock-check to get the current drops and acknowledge those",
+    "HALT_DROPS_UNACKNOWLEDGED": "stop; acknowledge the live drops listed and re-run",
+    "HALT_NO_CHANGES": "stop; the pathspec matches no changes, fix the pathspec and re-run",
+    "HALT_NO_PATHSPEC": "stop; pass a pathspec and re-run",
+    "HALT_DIRECTORY_PATH": "stop; pass file paths, not directories, and re-run",
+    "HALT_MISSING_PATH": "stop; the listed path does not exist, fix it and re-run",
+    "HALT_RESIDUE_PERSISTS": "stop; the listed residue commits persist, report them and clear them before re-running",
+    "HALT_IGNORED_WRITESET": "stop; the listed write-set paths are git-ignored, fix the write-set and re-run",
+    "UNIT_START_MISMATCH": "stop; HEAD is not the expected start commit, report the foreign commit and re-run unit-start",
+    "UNIT_COMMIT_COLLISION": "stop; the listed entries collide with the unit's write-set, resolve them and re-run",
+    "WRITE_SET_NAMES_TRACKER": "stop; remove the tracker from the write-set and re-run",
+    "GATE_UNREADABLE": "stop; the record gate could not be read, fix the record or tool path and re-run",
+    "ADD_FAILED": "stop; git add failed, report the error and fix the cause before re-running",
+    "COMMIT_FAILED": "stop; the commit failed, report the error and fix the cause before re-running",
+    "NOT_A_REPO": "stop; run from inside a git repository or pass the right path",
+    "PATH_INSIDE_REPO": "stop; the path must lie outside the repository, choose another and re-run",
+    "PATH_OUTSIDE_REPO": "stop; the path must lie inside the repository, choose another and re-run",
+    "USAGE_ERROR": "stop; fix the invocation (`--help` lists the arguments) and re-run",
+    "GIT_ERROR": "stop; a git command failed, report the error and fix its cause",
+    "INTERNAL_ERROR": "stop and report the error; it is a tool defect, not the run's",
+    "UNIT_GATE_BLOCKED": "stop; the unit's record gate is blocking, repair the record as the gate lists and re-run",
+    "BLOCKED_CONTENTION": "stop; another git writer held the repo through every retry, wait for it to finish and re-run",
+    "UNIT_COLLISION": "stop; the listed entries collide with the unit, resolve them and re-run unit-start",
+    "UNIT_UNKNOWN": "stop; the named unit is not in the record, fix the unit id and re-run",
+    "ARTIFACT_IN_REPO": "stop; write the artifact outside the repository and re-run",
+    "PIN_UNREADABLE": "stop; the pin could not be read, restore it and re-run",
+    "TRACKER_UNREADABLE": "stop; the tracker could not be read, fix the path or file and re-run",
+    "ARTIFACT_CONTAINMENT_HOLD": "stop; place --out inside the permitted location and re-run",
+}

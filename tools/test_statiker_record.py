@@ -7563,5 +7563,16 @@ class TestEveRepairCVersionHold(RecordFixture):
         self.assertEqual(v["route"], "barred", v)
 
 
+class TestD10NextField(RecordFixture):
+    """st-99 D10: the record tool's finish() stamps a non-empty
+    `next` beside `route`."""
+
+    def test_real_invocation_payload_carries_next(self):
+        v = self.tripwire("", threshold=0)
+        self.assertEqual(v["verdict"], "USAGE_ERROR", v)
+        self.assertIsInstance(v.get("next"), str, v)
+        self.assertTrue(v["next"].strip(), v)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

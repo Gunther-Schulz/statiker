@@ -2713,5 +2713,29 @@ class TestSealPath(GitFixture):
         self.assertEqual(p.returncode, 3)
 
 
+class TestD10NextField(GitFixture):
+    """st-99 D10: every registered verdict has a one-line `next`, and
+    the git tool's finish() stamps it beside `route`."""
+
+    def test_next_table_matches_routes_and_is_one_line(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "statiker_emit_d10", SCRIPT.parent / "statiker_emit.py")
+        emit = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(emit)
+        self.assertEqual(set(emit.NEXT), set(emit.ROUTES))
+        for name, text in emit.NEXT.items():
+            self.assertIsInstance(text, str, name)
+            self.assertTrue(text.strip(), name)
+            self.assertNotIn("\n", text, name)
+
+    def test_real_invocation_payload_carries_next(self):
+        p = self.tool("unit-start")
+        v = self.verdict(p)
+        self.assertEqual(v["verdict"], "USAGE_ERROR")
+        self.assertIsInstance(v.get("next"), str, v)
+        self.assertTrue(v["next"].strip(), v)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
