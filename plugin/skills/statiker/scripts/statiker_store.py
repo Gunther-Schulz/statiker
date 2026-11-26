@@ -100,7 +100,7 @@ VERDICTS = {
     "ROUND_IN_FLIGHT": ("barred", 2),
     "NO_ROUND_YET": ("proceed", 0),
     "ROUNDS_SPENT": ("surface", 2),
-    "ROUND_OWED": ("proceed", 0),
+    "ROUND_OWED": ("repair-from-verdict", 0),
     "DESIGN_CLOSED": ("proceed", 0),
     "REFUSED": ("repair-from-verdict", 2),
     "RECORD_EXISTS": ("barred", 2),
@@ -673,11 +673,12 @@ def cmd_round_gate(a):
     qualifying, below = [], []
     for fid, evs in by_id(st, "F").items():
         first, last = evs[0], evs[-1]
-        if first.get("round") != latest:
+        if not first.get("round") or last["tag"] == "INVALIDATED":
             continue
         if qualifies(first, last):
-            qualifying.append(fid)
-        elif last["tag"] != "INVALIDATED":
+            if first["round"] == latest:
+                qualifying.append(fid)
+        elif first.get("finding_kind") in ("design", "shadow"):
             below.append(fid)
     used = sum(1 for t in rounds.values() if t != "VOID")
     budget = int(BUDGET_ROUNDS_RE.search(st.init["budget"]).group(1))
@@ -687,12 +688,17 @@ def cmd_round_gate(a):
                round=latest, findings=qualifying, rounds_used=used,
                rounds_budget=budget)
     if qualifying:
-        finish("ROUND_OWED", "repair each listed finding, then dispatch "
-               "the next attack round over the whole design",
-               round=latest, findings=qualifying)
-    finish("DESIGN_CLOSED", "fix each open_below_bar finding with its own "
-           "red-first test; the design phase is closed — proceed to "
-           "[READY] and the lock", round=latest, open_below_bar=below)
+        finish("ROUND_OWED", "repair each listed finding, re-lock (status "
+               "[READY], sweep, lock-check, lock-commit), then dispatch "
+               "the next attack round over the whole design at the new "
+               "lock; fix each open_below_bar finding with its own "
+               "red-first test in its unit",
+               round=latest, findings=qualifying, open_below_bar=below)
+    finish("DESIGN_CLOSED", "record each unit 'unit U<k> CONVERGED at "
+           "<round>' (add --record-scope), set status in-progress and "
+           "phase implement, then dispatch units through closure --unit; "
+           "fix each open_below_bar finding with its own red-first test "
+           "in its unit", round=latest, open_below_bar=below)
 
 
 # ---------------------------------------------------------------- main

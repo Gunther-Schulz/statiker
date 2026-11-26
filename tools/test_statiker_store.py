@@ -499,7 +499,7 @@ class TestRoundGate(Fixture):
         self.init()
         self.rnd(1, "BIT")
         f = self.finding(1)
-        v = self.expect("ROUND_OWED", "proceed", 0)
+        v = self.expect("ROUND_OWED", "repair-from-verdict", 0)
         self.assertEqual((v["round"], v["findings"]), ("A1", [f]))
 
     def test_rounds_spent(self):
@@ -518,7 +518,7 @@ class TestRoundGate(Fixture):
             self.rnd(n, "BIT")
         f = self.finding(3)
         self.rnd(4, "VOID")
-        v = self.expect("ROUND_OWED", "proceed", 0)
+        v = self.expect("ROUND_OWED", "repair-from-verdict", 0)
         self.assertEqual(v["findings"], [f])
 
     def test_design_closed_lists_open_below_bar(self):
@@ -550,7 +550,7 @@ class TestRoundGate(Fixture):
                 self.init()
                 self.rnd(1, "BIT")
                 self.finding(1, **kw)
-                self.expect("ROUND_OWED", "proceed", 0)
+                self.expect("ROUND_OWED", "repair-from-verdict", 0)
 
     def test_earlier_round_finding_does_not_count_after_later_round(self):
         self.init()
@@ -559,6 +559,70 @@ class TestRoundGate(Fixture):
         self.rnd(2, "ZERO-DELTA")
         v = self.expect("DESIGN_CLOSED", "proceed", 0)
         self.assertEqual(v["open_below_bar"], [])
+
+    OWED_NEXT = ("repair each listed finding, re-lock (status [READY], "
+                 "sweep, lock-check, lock-commit), then dispatch the next "
+                 "attack round over the whole design at the new lock; fix "
+                 "each open_below_bar finding with its own red-first test "
+                 "in its unit")
+    CLOSED_NEXT = ("record each unit 'unit U<k> CONVERGED at <round>' (add "
+                   "--record-scope), set status in-progress and phase "
+                   "implement, then dispatch units through closure --unit; "
+                   "fix each open_below_bar finding with its own red-first "
+                   "test in its unit")
+
+    def test_i5_below_bar_survives_a_zero_delta_round(self):
+        self.init()
+        self.rnd(1, "BIT")
+        f3 = self.finding(1, tag="VERIFIED")
+        f4 = self.finding(1, ev="judgment", tag="VERIFIED")
+        v = self.expect("ROUND_OWED", "repair-from-verdict", 0)
+        self.assertEqual((v["findings"], v["open_below_bar"]), ([f3], [f4]))
+        self.assertEqual(v["next"], self.OWED_NEXT)
+        self.rnd(2, "ZERO-DELTA")
+        v = self.expect("DESIGN_CLOSED", "proceed", 0)
+        self.assertEqual(v["open_below_bar"], [f4])
+        self.assertEqual(v["next"], self.CLOSED_NEXT)
+
+    def test_i5_invalidated_below_bar_is_absent(self):
+        self.init()
+        self.rnd(1, "BIT")
+        self.finding(1, ev="judgment", tag="INVALIDATED")
+        self.rnd(2, "ZERO-DELTA")
+        self.assertEqual(self.expect("DESIGN_CLOSED", "proceed", 0)
+                         ["open_below_bar"], [])
+
+    def test_i5_record_kind_is_absent(self):
+        self.init()
+        self.rnd(1, "BIT")
+        self.finding(1, kind="record")
+        self.rnd(2, "ZERO-DELTA")
+        self.assertEqual(self.expect("DESIGN_CLOSED", "proceed", 0)
+                         ["open_below_bar"], [])
+
+    def test_i5_shadow_minor_is_present(self):
+        self.init()
+        self.rnd(1, "BIT")
+        s = self.finding(1, sev="minor", kind="shadow")
+        self.rnd(2, "ZERO-DELTA")
+        self.assertEqual(self.expect("DESIGN_CLOSED", "proceed", 0)
+                         ["open_below_bar"], [s])
+
+    def test_i5_qualifying_earlier_round_in_neither_list(self):
+        self.init()
+        self.rnd(1, "BIT")
+        self.finding(1)
+        self.rnd(2, "ZERO-DELTA")
+        v = self.expect("DESIGN_CLOSED", "proceed", 0)
+        self.assertEqual(v["open_below_bar"], [])
+
+    def test_i5_numeric_order(self):
+        self.init()
+        self.rnd(1, "BIT")
+        ids = [self.finding(1, sev="minor") for _ in range(10)]
+        self.rnd(2, "ZERO-DELTA")
+        self.assertEqual(self.expect("DESIGN_CLOSED", "proceed", 0)
+                         ["open_below_bar"], ids)
 
     def test_missing_and_corrupt(self):
         self.init()
