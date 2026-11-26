@@ -105,6 +105,40 @@ those repairs unnecessary.
   `statiker_record.py` `finish()` add `next` from a table beside
   ROUTES in statiker_emit.py. Required by D9's contract.
 
+Added 2026-11-26 by the build desk (session 563cabc3), while
+drafting the page:
+
+- **D4 refined** (brief of step 1): repair state does not gate a
+  round, because the further round attacks the repaired design; this
+  replaces D4's "and no recorded repair". Verdict order:
+  ROUND_IN_FLIGHT (barred), NO_ROUND_YET, ROUNDS_SPENT (round budget
+  spent with a qualifying finding open; surface), ROUND_OWED,
+  DESIGN_CLOSED. Only `--kind design` findings qualify; `record` and
+  `shadow` never sustain (D8; corpus: bookkeeping findings never
+  sustain a round).
+- **D11 no append freeze**: the old page froze record appends while
+  an attacker was live, because an append could leak into the
+  attacker's own record read. The new attacker reads a worktree at
+  the lock commit and the artifact `filter` cuts at the lock sha, so
+  no append reaches it. The freeze and its queue file are dropped.
+  Returns if a leak is observed.
+- **D12 label verb** (step 1b): the gates read label lines no store
+  verb writes yet: `INTENT: ` (late operator words), `unit U<k>
+  irreversible: <effect>`, `CONTAINMENT: <path>`, and the indented
+  landing annotation `  unit U<k> landed: <sha>` that sweep's
+  `landing-missing` hold looks for (statiker_record.py:640-641,
+  :2045). `statiker_store.py label --kind intent|irreversible|
+  containment|landed` writes them; render places them in event
+  order, `landed` indented after a blank line. Also: `add
+  --record-scope` accepts a body opening exactly `unit U<k> ABSENCE
+  — `, the ABSENCE form the closure reads (today refused by
+  SCOPE_OPENER_RE). Same write-set as step 1, so it runs after step
+  1 lands.
+- **Draft page**: `~/.local/state/claude/st99/SKILL.new.md`, 16,197
+  bytes, register lint clean (band 52/30). Parked outside the tree
+  until step 4's cut-over commit, because in the tree it turns the
+  old contract test red for every parallel lane.
+
 ## Build order (each step red-first, suite green)
 
 1. D5, D6, D4 in statiker_store.py with tests. Brief-coverable once
