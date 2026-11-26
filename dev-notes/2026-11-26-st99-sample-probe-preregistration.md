@@ -76,3 +76,60 @@ kept / replaced) and P3 (attacker text / attack section). If either
 sample overruns its prediction by more than 25%, the 24,000 projection
 is re-derived from the measured ratios before the rebuild continues,
 and the operator sees the new figure.
+
+## Results (graded 2026-11-26, after the build; predictions above unchanged)
+
+Built: `scripts/statiker_store.py`, `tools/test_statiker_store.py`
+(21 tests), `references/roles/attacker.md`. Old scripts untouched.
+Full suite 771 passed (750 before plus the 21).
+
+- **P1 PASS.** The page paragraph that replaces the entry grammar is
+  555 bytes (`wc -c`), under the 800 predicted: 6.7% of the 8,329 it
+  replaces. Text, for the new page:
+
+  > **Writing the record.** Nobody edits the record or the tracker by
+  > hand. Every entry goes through `scripts/statiker_store.py`
+  > (`--help` lists the verbs): `init` at seed, `require` per derived
+  > requirement, `cycle` per cycle, `add` per finding, decision,
+  > amendment, attack round or verify verdict, `status` for Status and
+  > Phase. A status change is a new `add` under the entry's `--id`.
+  > Every verdict names the next action in `next`; REFUSED lists each
+  > problem with its fix, and nothing was written. `render` writes the
+  > tracker before any gate, lock or read.
+
+- **P2 PASS.** Six pairs, one per code. Each hand-written line draws
+  its code from today's `lint` (instrument live), and the same content
+  through the verbs is refused (`tag-enum`, `basis-missing`,
+  `scope-near-miss`) or renders to a LINT_CLEAN tracker (`entry-form`,
+  `entry-near-miss`, `tag-literal-in-body`). A realistic two-cycle
+  sequence and an intent built to break the head both lint clean.
+  The protections were each disabled once (8 mutations: defang,
+  intent indent, tag check, scope check, basis check, auto cycle
+  heading, seq validation, bracketed tag in render): every mutation
+  turned at least one test red, and the original was restored
+  byte-identical (`diff -q`).
+- **P3 PASS on size, coverage self-graded.** `attacker.md` is 3,560
+  bytes (cap 5,000, predicted ~4,000). It carries obligations (a) to
+  (j). The coverage grade is the author's own read; it rides into the
+  one fresh-context review at the end (the refactor-period floor).
+  Dropped on purpose under the rebuild rule (returns on recurrence):
+  "a closure names what the guarded input meets on the NEW path".
+- **P4 PASS.** `closure` gives the same verdict over the rendered and
+  the hand-written tracker: CLOSURE_ABSENT for the open design,
+  CLOSURE_LIVE for the closed one. Reach: the open-design pair cannot
+  tell a swallowed head from a live one (both read ABSENT); the
+  closed pair can, and went red under the auto-heading mutation.
+
+**Projection.** No sample overran, so under the registered rule the
+24,000-byte projection stands and the rebuild continues. Its reach,
+stated: both samples measure text that LEAVES the desk's page (grammar
+to a tool, attacker text to a role file). Neither measures how far the
+desk's own conduct text shrinks (the attack section's freeze, seal,
+convergence and narrowing machinery, implementation, verify), which is
+most of the remaining bytes. The first full lap meets that question.
+
+**Open, carried to the build.** `tools/test_contract.py` binds verdict
+names to SKILL.md for the two old scripts only (lines 57-60), so the
+new script's verdicts are checked by its own battery
+(`TestVerdictContract`: route in the shared vocabulary, non-empty
+`next`). At cut-over, the contract test is rewritten to that shape.

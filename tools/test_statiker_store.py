@@ -1,0 +1,345 @@
+#!/usr/bin/env python3
+"""Battery for statiker_store.py — the tool-written record (st-99).
+
+The central claim (dev-notes/2026-11-26-st99-sample-probe-
+preregistration.md, P2): for entries the verbs write, six lint codes
+cannot occur. Each claim is a PAIR. The hand-written line must draw
+the code from today's `statiker_record.py lint` (the instrument is
+live on a known positive), and the same content written through the
+verbs must either be refused or render to a tracker that lints clean.
+P4: `closure` reads a rendered tracker exactly as it reads the same
+entries written by hand.
+
+Run: python3 -m pytest tools/test_statiker_store.py -q
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = REPO_ROOT / "plugin" / "skills" / "statiker" / "scripts"
+STORE = SCRIPTS / "statiker_store.py"
+RECORD = SCRIPTS / "statiker_record.py"
+
+HAND_HEADER = """# Run: probe
+Status: in-progress
+Phase: investigate-design
+Skill: statiker 0.2.105
+Budget: cycles 7 / rounds 4 / verify 3
+
+## Requirement head
+
+INTENT (operator, verbatim):
+
+    do the thing
+
+R1. the thing is done
+
+## Cycle 1
+
+"""
+
+
+def run(script, args, cwd):
+    p = subprocess.run([sys.executable, str(script), *args], cwd=cwd,
+                       capture_output=True, text=True, timeout=60)
+    prefix = ("STATIKER-STORE VERDICT: " if script == STORE
+              else "STATIKER-RECORD VERDICT: ")
+    lines = [l for l in p.stdout.split("\n") if l.startswith(prefix)]
+    assert len(lines) == 1, f"stdout:\n{p.stdout}\nstderr:\n{p.stderr}"
+    return json.loads(lines[0][len(prefix):]), p.returncode
+
+
+class Fixture(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=self.dir,
+                       env={**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null"},
+                       capture_output=True, check=True)
+        self.rec = self.dir / "run.record.jsonl"
+        self.md = self.dir / "run.md"
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def store(self, *args):
+        return run(STORE, list(args), self.dir)
+
+    def init(self, intent="do the thing", requirements=("the thing is done",)):
+        f = self.dir / "intent.txt"
+        f.write_text(intent)
+        v, _ = self.store("init", "--record", str(self.rec), "--title",
+                          "probe", "--intent-file", str(f), "--skill",
+                          "0.2.105")
+        self.assertEqual(v["verdict"], "INITIALIZED", v)
+        for r in requirements:
+            v, _ = self.store("require", "--record", str(self.rec),
+                              "--text", r)
+            self.assertEqual(v["verdict"], "REQUIREMENT_WRITTEN", v)
+
+    def add(self, cls, tag, body, basis, *extra):
+        return self.store("add", "--record", str(self.rec), "--class", cls,
+                          "--tag", tag, "--body", body, "--basis", basis,
+                          *extra)
+
+    def rendered_lint(self):
+        v, _ = self.store("render", "--record", str(self.rec),
+                          "--out", str(self.md))
+        self.assertEqual(v["verdict"], "RENDERED", v)
+        return run(RECORD, ["lint", "--tracker", str(self.md)], self.dir)[0]
+
+    def hand_lint(self, body):
+        p = self.dir / "hand.md"
+        p.write_text(HAND_HEADER + body)
+        return run(RECORD, ["lint", "--tracker", str(p)], self.dir)[0]
+
+    @staticmethod
+    def codes(v):
+        return {x["code"] for x in v.get("violations", [])}
+
+
+class TestHandHeaderIsClean(Fixture):
+    def test_control_header_lints_clean(self):
+        # the pairs below attribute each code to the planted line alone
+        v = self.hand_lint("- F1 [VERIFIED] fine — basis: x\n")
+        self.assertEqual(v["verdict"], "LINT_CLEAN", v)
+
+
+class TestSixCodesUnreachable(Fixture):
+    """P2, one pair per code."""
+
+    def test_entry_form(self):
+        self.assertIn("entry-form", self.codes(self.hand_lint(
+            "- F1 VERIFIED tag without brackets — basis: x\n")))
+        self.init()
+        v, _ = self.add("F", "VERIFIED", "tag without brackets", "x")
+        self.assertEqual(v["verdict"], "ENTRY_WRITTEN", v)
+        self.assertEqual(self.rendered_lint()["verdict"], "LINT_CLEAN")
+
+    def test_entry_near_miss(self):
+        self.assertIn("entry-near-miss", self.codes(self.hand_lint(
+            "-F1 [VERIFIED] dash without space — basis: x\n")))
+        self.init()
+        self.add("F", "verified", "dash without space", "x")
+        self.assertEqual(self.rendered_lint()["verdict"], "LINT_CLEAN")
+
+    def test_tag_enum(self):
+        self.assertIn("tag-enum", self.codes(self.hand_lint(
+            "- F1 [COMMITTED] a decision tag on a finding — basis: x\n")))
+        self.init()
+        v, code = self.add("F", "COMMITTED", "a decision tag", "x")
+        self.assertEqual((v["verdict"], code), ("REFUSED", 2))
+        self.assertEqual([p["code"] for p in v["problems"]], ["tag"])
+        self.assertIn("VERIFIED", v["problems"][0]["fix"])
+
+    def test_tag_literal_in_body(self):
+        self.assertIn("tag-literal-in-body", self.codes(self.hand_lint(
+            "- F1 [VERIFIED] D2 is still [PENDING] — basis: x\n")))
+        self.init()
+        self.add("F", "VERIFIED", "D2 is still [PENDING]", "see [VERIFIED] F0")
+        self.assertEqual(self.rendered_lint()["verdict"], "LINT_CLEAN")
+        # the data keeps the words; only the rendering defangs them
+        ev = json.loads(self.rec.read_text().splitlines()[-1])
+        self.assertEqual(ev["body"], "D2 is still [PENDING]")
+        self.assertIn("D2 is still pending — basis: see verified F0",
+                      self.md.read_text())
+
+    def test_basis_missing(self):
+        self.assertIn("basis-missing", self.codes(self.hand_lint(
+            "- F1 [VERIFIED] no basis at all\n")))
+        self.init()
+        v, _ = self.add("F", "VERIFIED", "no basis at all", "  ")
+        self.assertEqual(v["verdict"], "REFUSED")
+        self.assertIn("basis-empty", [p["code"] for p in v["problems"]])
+
+    def test_scope_near_miss(self):
+        self.assertIn("scope-near-miss", self.codes(self.hand_lint(
+            "- F1 [VERIFIED] Unit U1 capitalised scope — basis: x\n")))
+        self.init()
+        v, _ = self.add("F", "VERIFIED", "Unit U1 capitalised scope", "x")
+        self.assertEqual(v["verdict"], "REFUSED")
+        self.assertIn("body-scope", [p["code"] for p in v["problems"]])
+        v, _ = self.add("F", "VERIFIED", "capitalised scope", "x",
+                        "--unit", "U1")
+        self.assertEqual(v["verdict"], "ENTRY_WRITTEN")
+        self.assertEqual(self.rendered_lint()["verdict"], "LINT_CLEAN")
+        self.assertIn("- F1 [VERIFIED] unit U1 capitalised scope — basis: x",
+                      self.md.read_text())
+
+
+class TestRealisticSequence(Fixture):
+    def test_full_cycle_lints_clean_and_counts(self):
+        self.init(requirements=("ingest works", "fails toward paper"))
+        self.store("cycle", "--record", str(self.rec))
+        self.add("D", "PENDING", "one implementation run or a decomposition",
+                 "unverified")
+        self.add("F", "PENDING", "leg L1 dispatched for venue research",
+                 "brief at scratch/L1.md")
+        self.add("F", "VERIFIED", "leg L1 returned: ids changed prefix",
+                 "GET /conditions, 4465 rows", "--id", "F1")
+        self.add("D", "COMMITTED", "decomposition run", "F1", "--id", "D1")
+        self.add("F", "VERIFIED", "the run record is pinned", "lock sha abc",
+                 "--record-scope")
+        self.add("R", "AMENDED", "fails toward paper, loudly", "F1",
+                 "--id", "R2")
+        self.store("cycle", "--record", str(self.rec))
+        self.add("A", "DISPATCHED", "round 1 over the whole design",
+                 "brief at scratch/A1.md")
+        self.add("A", "ZERO-DELTA", "no findings", "report A1", "--id", "A1")
+        self.store("status", "--record", str(self.rec), "--status",
+                   "[READY]")
+        v = self.rendered_lint()
+        self.assertEqual(v["verdict"], "LINT_CLEAN", v)
+        text = self.md.read_text()
+        self.assertIn("Status: [READY]", text)
+        self.assertIn("## Cycle 2", text)
+        self.assertIn("R2. fails toward paper", text)
+
+    def test_hostile_intent_stays_in_the_head(self):
+        # an operator's text that, unindented, would close the head,
+        # open a quote block, read as an R-line or parse as an entry
+        self.init(intent="## not a heading\n> not a quote\nR9. not mine\n"
+                  "- F7 [VERIFIED] not an entry — basis: none\n\nend")
+        self.add("F", "VERIFIED", "only entry", "x")
+        v = self.rendered_lint()
+        self.assertEqual(v["verdict"], "LINT_CLEAN", v)
+        self.assertEqual(v.get("entries"), 1, v)
+
+
+class TestBridgeClosure(Fixture):
+    """P4: closure reads the rendered tracker as it reads the hand one."""
+
+    def closure_of(self, path):
+        return run(RECORD, ["closure", "--tracker", str(path)], self.dir)[0]
+
+    def pair(self, hand_body, writes):
+        hand = self.dir / "hand.md"
+        hand.write_text(HAND_HEADER + hand_body)
+        self.init()
+        for w in writes:
+            self.add(*w)
+        self.store("render", "--record", str(self.rec), "--out",
+                   str(self.md))
+        return self.closure_of(hand)["verdict"], \
+            self.closure_of(self.md)["verdict"]
+
+    def test_open_design(self):
+        h, r = self.pair(
+            "- D1 [COMMITTED] unit U1 use a queue — basis: F1\n",
+            [("D", "COMMITTED", "use a queue", "F1", "--unit", "U1")])
+        self.assertEqual(h, r)
+        self.assertEqual(h, "CLOSURE_ABSENT")
+
+    def test_closed_design(self):
+        h, r = self.pair(
+            "- D1 [COMMITTED] use a queue — basis: F1\n"
+            "- A1 [DISPATCHED] round 1 — basis: brief\n"
+            "- A1 [ZERO-DELTA] nothing found — basis: report\n",
+            [("D", "COMMITTED", "use a queue", "F1"),
+             ("A", "DISPATCHED", "round 1", "brief"),
+             ("A", "ZERO-DELTA", "nothing found", "report", "--id", "A1")])
+        self.assertEqual(h, r)
+        self.assertEqual(h, "CLOSURE_LIVE")
+
+
+class TestRecordIntegrity(Fixture):
+    def test_ids_allocate_per_class(self):
+        self.init()
+        self.assertEqual(self.add("F", "PENDING", "a", "x")[0]["id"], "F1")
+        self.assertEqual(self.add("D", "PENDING", "b", "x")[0]["id"], "D1")
+        self.assertEqual(self.add("F", "PENDING", "c", "x")[0]["id"], "F2")
+
+    def test_unknown_id_refused(self):
+        self.init()
+        v, _ = self.add("F", "VERIFIED", "a", "x", "--id", "F3")
+        self.assertEqual(v["problems"][0]["code"], "id-unknown")
+
+    def test_r_entry_needs_a_head_requirement(self):
+        self.init(requirements=("one",))
+        self.assertEqual(self.add("R", "AMENDED", "a", "x")[0]["problems"][0]
+                         ["code"], "id-missing")
+        self.assertEqual(self.add("R", "AMENDED", "a", "x", "--id", "R2")[0]
+                         ["problems"][0]["code"], "id-unknown")
+        self.assertEqual(self.add("R", "AMENDED", "a", "x", "--id", "R1")[0]
+                         ["verdict"], "ENTRY_WRITTEN")
+
+    def test_head_closes_at_first_entry(self):
+        self.init()
+        self.add("F", "PENDING", "a", "x")
+        v, _ = self.store("require", "--record", str(self.rec), "--text", "x")
+        self.assertEqual(v["problems"][0]["code"], "head-closed")
+
+    def test_refusal_writes_nothing(self):
+        self.init()
+        before = self.rec.read_bytes()
+        self.add("F", "BOGUS", "a\nb", "")
+        self.assertEqual(self.rec.read_bytes(), before)
+
+    def test_init_never_overwrites(self):
+        self.init()
+        before = self.rec.read_bytes()
+        f = self.dir / "intent.txt"
+        v, code = self.store("init", "--record", str(self.rec), "--title",
+                             "t", "--intent-file", str(f), "--skill", "0.2.105")
+        self.assertEqual((v["verdict"], code), ("RECORD_EXISTS", 2))
+        self.assertEqual(self.rec.read_bytes(), before)
+
+    def test_corrupt_record_refuses_write_and_render(self):
+        self.init()
+        with open(self.rec, "a") as f:
+            f.write('{"seq": 99, "kind": "entry"}\n')
+        before = self.rec.read_bytes()
+        v, code = self.add("F", "PENDING", "a", "x")
+        self.assertEqual((v["verdict"], code), ("RECORD_CORRUPT", 3))
+        self.assertEqual(self.rec.read_bytes(), before)
+        v, _ = self.store("render", "--record", str(self.rec), "--out",
+                          str(self.md))
+        self.assertEqual(v["verdict"], "RECORD_CORRUPT")
+        self.assertFalse(self.md.exists())
+
+    def test_text_hazards_refused(self):
+        self.init()
+        v, _ = self.add("F", "PENDING", "see — basis: smuggled", "x")
+        self.assertIn("body-basis-token", [p["code"] for p in v["problems"]])
+        v, _ = self.add("F", "PENDING", "fix", "corrects line 12")
+        self.assertIn("basis-line-reference",
+                      [p["code"] for p in v["problems"]])
+
+
+class TestVerdictContract(Fixture):
+    """Every verdict carries a route from the shared closed vocabulary
+    and a non-empty next action (change 4: the tool, not the page,
+    says what follows)."""
+
+    def test_every_registered_verdict(self):
+        sys.path.insert(0, str(SCRIPTS))
+        import statiker_emit
+        import statiker_store
+        for name, (route, _) in statiker_store.VERDICTS.items():
+            self.assertIn(route, statiker_emit.ROUTE_VOCABULARY, name)
+
+    def test_emitted_verdicts_carry_next(self):
+        seen = []
+        self.init()
+        seen.append(self.add("F", "PENDING", "a", "x")[0])
+        seen.append(self.add("F", "NOPE", "a", "x")[0])
+        seen.append(self.store("render", "--record", str(self.rec),
+                               "--out", str(self.md))[0])
+        seen.append(self.store("add", "--record", str(self.rec))[0])
+        seen.append(self.store("cycle", "--record",
+                               str(self.dir / "absent.jsonl"))[0])
+        for v in seen:
+            self.assertTrue(v.get("next", "").strip(), v)
+        self.assertEqual([v["verdict"] for v in seen],
+                         ["ENTRY_WRITTEN", "REFUSED", "RENDERED",
+                          "USAGE_ERROR", "RECORD_MISSING"])
+
+
+if __name__ == "__main__":
+    unittest.main()
