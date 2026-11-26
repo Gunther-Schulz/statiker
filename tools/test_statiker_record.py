@@ -5582,7 +5582,7 @@ class TestSt14FilterResolvesShaBeforeEmitting(RecordFixture):
 # --------- value names LANDED commits
 
 class TestSt30Item4NoShaFieldOnUnresolvedHalts(RecordFixture):
-    """0.2.86 re-review finding 4: the page's override (SKILL.md (The tools,
+    """0.2.86 re-review finding 4: the page's override (the page at tag pre-radical-2026-11-06 (The tools,
     "every route: a halt verdict carrying a `shas` or `sha` field has"))
     routes ANY halt verdict carrying a `sha`/`shas` field as
     LANDED commits (HALT_RESIDUE_PERSISTS-shaped handling). filter's
@@ -5604,7 +5604,7 @@ class TestSt30Item4NoShaFieldOnUnresolvedHalts(RecordFixture):
     Neither the page nor any test in this suite reads `sha` off a
     GIT_ERROR/PIN_UNREADABLE verdict as an input (checked: this file's
     only `v["sha"]` reads target ARTIFACT_WRITTEN and PINNED_REWRITTEN;
-    SKILL.md (The tools, "route applying (the catch-all: TRACKER_UNREADABLE,")
+    the page at tag pre-radical-2026-11-06 (The tools, "route applying (the catch-all: TRACKER_UNREADABLE,")
     names these verdict classes generically, never
     dereferencing their `sha` field) — so dropping it here is not a
     halt-item-4 gap.
@@ -5896,7 +5896,7 @@ class TestP4IrreversibleTag(RecordFixture):
                          ["U3", "U5"])
 
     def test_page_form_bare_label_line_surfaces_too(self):
-        # P34 (BACKLOG.md:100, F90): SKILL.md (Stop rule, "irreversible BESIDE
+        # P34 (BACKLOG.md:100, F90): the page at tag pre-radical-2026-11-06 (Stop rule, "irreversible BESIDE
         # its enumeration as the BARE label line") says the tag is a
         # BARE label line at column 0 ("never an entry"), the `SKILL:
         # `'s sibling — beside the existing entry-body positive above,

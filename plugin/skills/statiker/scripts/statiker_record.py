@@ -23,11 +23,11 @@ Subcommands (each prints evidence lines, then exactly one final line
                                       comes back UNPLANNABLE, never
                                       guessed at. The write-set
                                       record-line form is normative in
-                                      SKILL.md (Implementation,
+                                      the page at tag pre-radical-2026-11-06 (Implementation,
                                       "write-set: <path> — basis:
                                       <the unit enumeration>"); the
                                       LOCK's own `lock-set:` F-line form
-                                      is SKILL.md (Stop rule, "lock-set:
+                                      is the page at tag pre-radical-2026-11-06 (Stop rule, "lock-set:
                                       <path> — basis: <the entry that
                                       produced it>")
                                       (SENTENCE-C1: this NOTE
@@ -1377,7 +1377,7 @@ def parse_tracker(text: str):
             skill_version_lines.append({"line": i, "version": m.group(1)})
             continue
 
-        # P34: the SKILL:'s sibling label-line form (SKILL.md (Stop rule,
+        # P34: the SKILL:'s sibling label-line form (the page at tag pre-radical-2026-11-06 (Stop rule,
         # "irreversible BESIDE its enumeration as the BARE label line")):
         # a bare line at column 0, never an entry, re-opens nothing
         m = IRREVERSIBLE_EXACT_RE.match(line)

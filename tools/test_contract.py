@@ -9,10 +9,15 @@ landing at one seam and not its sibling); that class's mechanism is
 the per-repair parallel-site test pair in the suites, plus the attack
 rounds themselves.
 
-Two directions, both set-exact:
-- every verdict either script can emit appears literally in SKILL.md
-  (named at its route or inside a catch-all's parenthetical);
-- every verdict-shaped token SKILL.md names is one a script emits.
+Two directions (st-99 D9, docs/directives/2026-11-26-st99-rebuild-plan.md):
+- every verdict a script emits carries `route` from the closed
+  vocabulary and a non-empty `next` — at runtime over the battery
+  below, and in the registries (statiker_emit.ROUTES/NEXT for the git
+  and record tools, statiker_store.VERDICTS for the store, whose own
+  suite drives its `next`). The page no longer has to name verdicts:
+  a desk does what `next` says;
+- every verdict-shaped token SKILL.md names is one a script emits
+  (the store included), so the page cannot name a phantom.
 
 Emitted verdicts are extracted from the AST at their EMIT POSITIONS
 (finish()/Halt() args — positional OR keyword — the retry helper's
@@ -58,6 +63,7 @@ SCRIPTS = [
     REPO_ROOT / "plugin" / "skills" / "statiker" / "scripts" / "statiker_git.py",
     REPO_ROOT / "plugin" / "skills" / "statiker" / "scripts" / "statiker_record.py",
 ]
+STORE = REPO_ROOT / "plugin" / "skills" / "statiker" / "scripts" / "statiker_store.py"
 
 VERDICT_TOKEN_RE = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")
 MORPHOLOGY = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\Z")
@@ -183,6 +189,19 @@ def emitted_verdicts():
             script.read_text(encoding="utf-8"))
         out |= lits
     return out
+
+
+def store_verdicts():
+    """The store's registered verdicts (st-99): its own VERDICTS table
+    is the registry its finish() reads, so a name outside it cannot be
+    emitted without a KeyError."""
+    sys.path.insert(0, str(STORE.parent))
+    import statiker_store
+    return set(statiker_store.VERDICTS)
+
+
+def page_parity_emitted():
+    return emitted_verdicts() | store_verdicts()
 
 
 # P6: a record-line GRAMMAR token can be a compound ALL-CAPS word
@@ -381,6 +400,30 @@ def battery_env():
         "STATIKER_GIT_RETRY_BASE": "0.01",
         "LC_ALL": "C",
     }
+
+
+def _payload(raw):
+    """The verdict line's JSON, or None where it does not parse (a
+    stderr-fallback or a torn line; the route/next test reports it)."""
+    import json
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return None
+
+
+def route_next_defects(rows, vocabulary):
+    """{verdict: argv} for every observed verdict line whose payload
+    lacks a vocabulary `route` or a non-empty `next` (st-99 D9)."""
+    bad = {}
+    for row in rows:
+        for v, pl in zip(row["verdicts"], row.get("payloads", [])):
+            ok = (isinstance(pl, dict) and pl.get("route") in vocabulary
+                  and isinstance(pl.get("next"), str)
+                  and pl["next"].strip())
+            if not ok:
+                bad.setdefault(v, " ".join(row["argv"]))
+    return bad
 
 
 def run_battery(git_script, record_script, root):
@@ -931,14 +974,16 @@ def run_battery(git_script, record_script, root):
         p = subprocess.run([sys.executable, str(script), *argv],
                            cwd=str(cwd), env=env, input=stdin,
                            capture_output=True, text=True, timeout=60)
-        verdicts = []
+        verdicts, payloads = [], []
         for line in split_lines(p.stdout):
             m = VERDICT_LINE_RE.match(line)
             if m:
                 verdicts.append(re.search(r'"verdict":\s*"([^"]+)"',
                                           m.group(1)).group(1))
+                payloads.append(_payload(m.group(1)))
         rows.append({"tool": tool, "sub": sub, "argv": argv,
-                     "verdicts": verdicts, "returncode": p.returncode,
+                     "verdicts": verdicts, "payloads": payloads,
+                     "returncode": p.returncode,
                      "stdout": p.stdout, "stderr": p.stderr})
 
     # E-P: GATE_UNREADABLE is real only when gate_consult's own
@@ -1010,16 +1055,30 @@ class TestRuntimeVerdictBattery(unittest.TestCase):
     def tearDownClass(cls):
         cls._tmp.cleanup()
 
-    def test_every_observed_verdict_is_routed_in_skill(self):
-        named = skill_named_verdicts()
-        unrouted = {}
-        for row in self.rows:
-            for v in row["verdicts"]:
-                if v not in named:
-                    unrouted.setdefault(v, " ".join(row["argv"]))
+    def test_every_observed_verdict_carries_route_and_next(self):
+        sys.path.insert(0, str(SCRIPTS[1].parent))
+        import statiker_emit
+        bad = route_next_defects(self.rows, statiker_emit.ROUTE_VOCABULARY)
         self.assertEqual(
-            unrouted, {},
-            f"emitted at runtime, named nowhere in SKILL.md: {unrouted}")
+            bad, {},
+            f"emitted at runtime without a vocabulary route or a "
+            f"non-empty next: {bad}")
+
+    def test_route_next_check_is_live(self):
+        # instrument pair: a payload with no `next`, and one routed
+        # `unrouted`, are both reported; a well-formed one is not
+        vocab = {"proceed", "halt"}
+        rows = [{"argv": ["a"], "verdicts": ["NO_NEXT"],
+                 "payloads": [{"verdict": "NO_NEXT", "route": "halt"}]},
+                {"argv": ["b"], "verdicts": ["UNROUTED"],
+                 "payloads": [{"verdict": "UNROUTED", "route": "unrouted",
+                               "next": "x"}]},
+                {"argv": ["c"], "verdicts": ["FINE"],
+                 "payloads": [{"verdict": "FINE", "route": "proceed",
+                               "next": "go on"}]}]
+        self.assertEqual(set(route_next_defects(rows, vocab)),
+                         {"NO_NEXT", "UNROUTED"})
+        self.assertTrue(any(r["payloads"] for r in self.rows))
 
     def test_every_invocation_emits_exactly_one_verdict_line(self):
         # not one row may go silent — a battery whose rows print
@@ -1233,8 +1292,9 @@ def section_pointers(text):
 
 class TestSkillSectionPointersResolve(unittest.TestCase):
     def test_every_quoted_section_pointer_resolves(self):
+        # liveness rides the constructed-pointer tests below: the
+        # st-99 page carries no quoted section pointers of its own
         found, unresolved = section_pointers(SKILL.read_text())
-        self.assertTrue(found)  # instrument check: pointers were parsed
         self.assertEqual(
             unresolved, [],
             f"quoted section pointers whose phrase is not in the named "
@@ -1242,9 +1302,10 @@ class TestSkillSectionPointersResolve(unittest.TestCase):
 
     def test_a_dangling_pointer_is_caught(self):
         text = (SKILL.read_text()
-                + '\n(forms at Close, "no such phrase on this page")\n')
+                + '\n(forms at Composition, "no such phrase on this page")\n')
         _, unresolved = section_pointers(text)
-        self.assertIn(("Close", "no such phrase on this page"), unresolved)
+        self.assertIn(("Composition", "no such phrase on this page"),
+                      unresolved)
 
     def test_generic_pass_ignores_ordinary_prose_parentheticals(self):
         # st-45: the generic pass (any capitalized name + quoted
@@ -1301,24 +1362,25 @@ class TestSkillSectionPointersResolve(unittest.TestCase):
             1, unresolved)
 
     def test_a_renamed_heading_orphans_its_pointers_into_unresolved(self):
-        # st-44 (A2): the two pointers naming "Implementation" must not
-        # silently leave `found` when that heading is renamed — they
-        # must land in `unresolved` instead. Red arm (pre-fix): found
-        # dropped 4 -> 2, unresolved stayed empty.
-        text = SKILL.read_text().replace(
-            "## Implementation (forcing point 4)",
-            "## Implementation Renamed (forcing point 4)")
-        found, unresolved = section_pointers(text)
-        self.assertEqual(len(found), 4, found)
-        self.assertEqual(
-            sorted(unresolved),
-            sorted([
-                ("Implementation", "Disjoint is a write-set answer"),
-                ("Implementation",
-                 "A missing decision, file, or value is reported as a "
-                 "gap"),
-            ]),
-            unresolved)
+        # st-44 (A2): pointers naming a heading must not silently leave
+        # `found` when that heading is renamed — they land in
+        # `unresolved`. Red arm (pre-fix): found dropped 4 -> 2,
+        # unresolved stayed empty. st-99: the page carries no pointers
+        # of its own, so the arm runs on a constructed page.
+        page = ("## Implementation (forcing point 4)\n"
+                "Disjoint is a write-set answer, never a schedule.\n"
+                "## Close\n"
+                'See (Implementation, "Disjoint is a write-set answer").\n')
+        found, unresolved = section_pointers(page)
+        self.assertEqual(found, [("Implementation",
+                                  "Disjoint is a write-set answer")])
+        self.assertEqual(unresolved, [])
+        renamed = page.replace("## Implementation (forcing point 4)",
+                               "## Implementation Renamed (forcing point 4)")
+        found, unresolved = section_pointers(renamed)
+        self.assertEqual(len(found), 1, found)
+        self.assertEqual(unresolved, [("Implementation",
+                                       "Disjoint is a write-set answer")])
 
     # S1 (arc-close review, 2026-09-14): a whole section DELETED —
     # heading and body together — drops `found` silently, and the
@@ -1344,14 +1406,10 @@ class TestSkillSectionPointersResolve(unittest.TestCase):
     # below with that new sorted list. Never hand-edit a single entry
     # in GOLDEN_POINTERS without that rerun: a hand-patched golden
     # list is the restated-basis this pin exists to replace.
-    GOLDEN_POINTERS = sorted([
-        ("Implementation", "Disjoint is a write-set answer"),
-        ("The attack", "That closes design"),
-        ("Stop rule",
-         "Each unit design also carries the PRECEDENT LINE"),
-        ("Implementation",
-         "A missing decision, file, or value is reported as a gap"),
-    ])
+    # st-99 cut-over (one commit with the new page): the page is
+    # written without internal section pointers, re-pinned by the
+    # procedure above (section_pointers over the live page: []).
+    GOLDEN_POINTERS = []
 
     def test_pointer_inventory_is_pinned(self):
         found, _ = section_pointers(SKILL.read_text())
@@ -1363,7 +1421,7 @@ class TestSkillSectionPointersResolve(unittest.TestCase):
 
 class TestVerdictParity(unittest.TestCase):
     def test_every_skill_named_verdict_is_emitted(self):
-        phantom = skill_named_verdicts() - emitted_verdicts()
+        phantom = skill_named_verdicts() - page_parity_emitted()
         self.assertEqual(
             phantom, set(),
             f"named in SKILL.md, emitted by no script: {sorted(phantom)}")
@@ -1423,7 +1481,8 @@ class TestVerdictParity(unittest.TestCase):
         for known in ("USAGE_ERROR", "GIT_ERROR", "ADD_FAILED",
                       "LOCK_COMMITTED_EXTRAS", "CLOSURE_RECORD_MALFORMED"):
             self.assertIn(known, got)
-        self.assertIn("HALT_STATE", skill_named_verdicts())
+        self.assertIn("LOCK_COMMITTED", skill_named_verdicts())
+        self.assertIn("DESIGN_CLOSED", page_parity_emitted())
 
 
 def _verdict_field(line, field):
@@ -1860,7 +1919,9 @@ class TestScriptToPagePointersCarryNoLineNumbers(unittest.TestCase):
             u = unresolved_page_pointers(raw, page)
             if u:
                 bad[str(f.relative_to(REPO_ROOT))] = u
-        self.assertTrue(found)  # instrument check: pointers were parsed
+        # st-99 cut-over: every pointer into the old page was re-aimed at
+        # its tag, so the live population may be empty; the scanner's
+        # liveness rides test_dangling_page_pointer_is_caught below
         self.assertEqual(bad, {}, f"unresolved script->page pointers: {bad}")
 
     def test_numeric_scan_matches_every_observed_spelling(self):
