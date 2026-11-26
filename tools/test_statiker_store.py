@@ -570,6 +570,223 @@ class TestRoundGate(Fixture):
         self.assertEqual(self.gate()[0]["verdict"], "RECORD_CORRUPT")
 
 
+class TestLabelVerb(Fixture):
+    """D12: `label` writes the label lines the gates read; each arm is
+    checked against the real record tool over the rendered tracker."""
+
+    def label(self, *args):
+        return self.store("label", "--record", str(self.rec), *args)
+
+    def sweep(self):
+        self.store("render", "--record", str(self.rec), "--out",
+                   str(self.md))
+        return run(RECORD, ["sweep", "--tracker", str(self.md)], self.dir)[0]
+
+    def codes_of(self, v):
+        return [p["code"] for p in v.get("problems", [])]
+
+    def test_intent_arm(self):
+        self.init()
+        v, code = self.label("--kind", "intent", "--text", "also do Y")
+        self.assertEqual((v["verdict"], v["route"], code),
+                         ("LABEL_WRITTEN", "proceed", 0), v)
+        self.assertEqual(v["label"], "intent")
+        self.assertTrue(v["next"].strip())
+        sw = self.sweep()
+        self.assertEqual(len(sw["late_intent"]), 1, sw)
+        self.assertIn("\nINTENT: also do Y\n", self.md.read_text())
+        self.assertEqual(self.rendered_lint()["verdict"], "LINT_CLEAN")
+
+    def test_irreversible_arm(self):
+        self.init()
+        v, _ = self.label("--kind", "irreversible", "--unit", "U2",
+                          "--text", "drops the table")
+        self.assertEqual(v["verdict"], "LABEL_WRITTEN", v)
+        sw = self.sweep()
+        self.assertEqual([(x["unit"], x["effect"])
+                          for x in sw["irreversible_units"]],
+                         [("U2", "drops the table")], sw)
+
+    def test_containment_arm(self):
+        sys.path.insert(0, str(SCRIPTS))
+        import statiker_record
+        self.init()
+        v, _ = self.label("--kind", "containment", "--text", "/tmp/scope")
+        self.assertEqual(v["verdict"], "LABEL_WRITTEN", v)
+        self.store("render", "--record", str(self.rec), "--out",
+                   str(self.md))
+        # no sweep verdict field exposes it: the regex is applied to the
+        # rendered file, and the lint gate must stay clean
+        hits = [l for l in self.md.read_text().split("\n")
+                if statiker_record.CONTAINMENT_EXACT_RE.match(l)]
+        self.assertEqual(hits, ["CONTAINMENT: /tmp/scope"])
+        self.assertEqual(self.rendered_lint()["verdict"], "LINT_CLEAN")
+
+    def test_landed_pair(self):
+        self.init()
+        v, _ = self.add("F", "VERIFIED", "UNIT_COMMITTED for unit U1 pasted",
+                        "git tool output", "--record-scope")
+        self.assertEqual(v["verdict"], "ENTRY_WRITTEN", v)
+        before = self.sweep()
+        self.assertIn("landing-missing", self.codes(before), before)
+        v, _ = self.label("--kind", "landed", "--unit", "U1", "--sha",
+                          "abc1234")
+        self.assertEqual(v["verdict"], "LABEL_WRITTEN", v)
+        after = self.sweep()
+        self.assertNotIn("landing-missing", self.codes(after), after)
+        self.assertIn("\n\n  unit U1 landed: abc1234\n",
+                      self.md.read_text())
+        self.assertEqual(self.rendered_lint()["verdict"], "LINT_CLEAN")
+
+    def test_landed_already_present(self):
+        self.init()
+        self.add("F", "VERIFIED", "UNIT_COMMITTED for unit U1 pasted",
+                 "git tool output", "--record-scope")
+        v, _ = self.label("--kind", "landed", "--unit", "U1",
+                          "--already-present")
+        self.assertEqual(v["verdict"], "LABEL_WRITTEN", v)
+        self.assertNotIn("landing-missing", self.codes(self.sweep()))
+        self.assertIn("  unit U1 landed: already-present",
+                      self.md.read_text())
+
+    def test_all_four_render_in_order_and_lint_clean(self):
+        self.init()
+        self.label("--kind", "intent", "--text", "late words")
+        self.add("F", "VERIFIED", "first", "x")
+        self.label("--kind", "irreversible", "--unit", "U1", "--text", "e")
+        self.label("--kind", "containment", "--text", "src/")
+        self.label("--kind", "landed", "--unit", "U1", "--sha", "abcdef0")
+        text_lint = self.rendered_lint()
+        self.assertEqual(text_lint["verdict"], "LINT_CLEAN", text_lint)
+        t = self.md.read_text()
+        order = [t.index(x) for x in ("INTENT: late words", "- F1 [",
+                                      "unit U1 irreversible: e",
+                                      "CONTAINMENT: src/",
+                                      "  unit U1 landed: abcdef0")]
+        self.assertEqual(order, sorted(order))
+        # a label before any cycle opens Cycle 1, as an entry does
+        self.assertLess(t.index("## Cycle 1"), t.index("INTENT: late"))
+
+    def test_label_closes_the_head(self):
+        self.init()
+        self.label("--kind", "intent", "--text", "x")
+        v, _ = self.store("require", "--record", str(self.rec), "--text", "y")
+        self.assertIn("head-closed", self.codes_of(v))
+
+    def test_text_defanged_and_checked(self):
+        self.init()
+        self.label("--kind", "intent", "--text", "do [PENDING] thing")
+        ev = json.loads(self.rec.read_text().splitlines()[-1])
+        self.assertEqual((ev["kind"], ev["label"], ev["text"]),
+                         ("label", "intent", "do [PENDING] thing"))
+        self.assertEqual(self.rendered_lint()["verdict"], "LINT_CLEAN")
+        self.assertIn("INTENT: do pending thing", self.md.read_text())
+
+    def test_refusals_write_nothing(self):
+        self.init()
+        before = self.rec.read_bytes()
+        cases = [
+            (("--kind", "intent"), "text-empty"),
+            (("--kind", "intent", "--text", "a\nb"), "text-multiline"),
+            (("--kind", "intent", "--text", "a — basis: b"),
+             "text-basis-token"),
+            (("--kind", "intent", "--text", "x", "--unit", "U1"),
+             "label-extra"),
+            (("--kind", "intent", "--text", "x", "--sha", "abc1234"),
+             "label-extra"),
+            (("--kind", "irreversible", "--text", "x"), "label-missing"),
+            (("--kind", "irreversible", "--unit", "U1"), "text-empty"),
+            (("--kind", "irreversible", "--unit", "u1", "--text", "x"),
+             "unit"),
+            (("--kind", "containment"), "text-empty"),
+            (("--kind", "containment", "--text", "p", "--unit", "U1"),
+             "label-extra"),
+            (("--kind", "landed", "--unit", "U1"), "landed-form"),
+            (("--kind", "landed", "--sha", "abc1234"), "label-missing"),
+            (("--kind", "landed", "--unit", "U1", "--sha", "abc1234",
+              "--already-present"), "landed-form"),
+            (("--kind", "landed", "--unit", "U1", "--sha", "xyz"),
+             "landed-sha"),
+            (("--kind", "landed", "--unit", "U1", "--sha", "abc12"),
+             "landed-sha"),
+            (("--kind", "landed", "--unit", "U1", "--sha", "a" * 41),
+             "landed-sha"),
+            (("--kind", "landed", "--unit", "U1", "--sha", "abc1234",
+              "--text", "t"), "label-extra"),
+            (("--kind", "bogus", "--text", "x"), "label-kind"),
+        ]
+        for args, code in cases:
+            with self.subTest(args=args):
+                v, rc = self.label(*args)
+                self.assertEqual((v["verdict"], rc), ("REFUSED", 2), v)
+                self.assertIn(code, self.codes_of(v))
+                self.assertEqual(self.rec.read_bytes(), before)
+
+    def test_landed_accepts_boundary_shas(self):
+        self.init()
+        for sha in ("abcdef0", "A" * 40):
+            v, _ = self.label("--kind", "landed", "--unit", "U1", "--sha",
+                              sha)
+            self.assertEqual(v["verdict"], "LABEL_WRITTEN", (sha, v))
+
+
+class TestAbsenceForm(Fixture):
+    """D12: the one body-scope exemption, `unit U<k> ABSENCE — <reason>`
+    with --record-scope; closure reads the unit as an absence unit."""
+
+    def test_accepted_with_record_scope_and_renders(self):
+        self.init()
+        v, _ = self.add("F", "VERIFIED", "unit U1 ABSENCE — nothing to do",
+                        "checked the tree", "--record-scope")
+        self.assertEqual(v["verdict"], "ENTRY_WRITTEN", v)
+        self.assertEqual(self.rendered_lint()["verdict"], "LINT_CLEAN")
+        self.assertIn("- F1 [VERIFIED] record: unit U1 ABSENCE — nothing to "
+                      "do — basis: checked the tree", self.md.read_text())
+
+    def test_refusals(self):
+        self.init()
+        before = self.rec.read_bytes()
+        for args, body in (
+                ((), "unit U1 ABSENCE — nothing"),                # no scope
+                (("--unit", "U1"), "unit U1 ABSENCE — nothing"),  # --unit
+                (("--record-scope",), "unit U1 something else"),
+                (("--record-scope",), "unit U1 ABSENCE —"),
+                (("--record-scope",), "unit U1 ABSENCE - nothing"),
+                (("--record-scope",), "unit U1 ABSENCE  — nothing"),
+                (("--record-scope",), "unit U0 ABSENCE — nothing"),
+                (("--record-scope",), "units U1 ABSENCE — nothing")):
+            with self.subTest(args=args, body=body):
+                v, _ = self.add("F", "VERIFIED", body, "x", *args)
+                self.assertEqual(v["verdict"], "REFUSED", v)
+                self.assertIn("body-scope",
+                              [p["code"] for p in v["problems"]])
+                self.assertEqual(self.rec.read_bytes(), before)
+
+    def test_closure_shows_absence_unit(self):
+        self.init()
+        self.add("D", "COMMITTED", "unit U1 plan", "F1", "--unit", "U1")
+        self.add("F", "VERIFIED", "unit U1 ABSENCE — nothing to build",
+                 "checked", "--record-scope")
+        self.add("A", "DISPATCHED", "round 1", "brief")
+        self.add("A", "ZERO-DELTA", "nothing", "report", "--id", "A1")
+        self.store("render", "--record", str(self.rec), "--out",
+                   str(self.md))
+        v = run(RECORD, ["closure", "--tracker", str(self.md)], self.dir)[0]
+        self.assertEqual(v["verdict"], "CLOSURE_LIVE", v)
+        self.assertEqual(v["absence_units"], ["U1"], v)
+        # control: the same design without the ABSENCE line lists none
+        self.rec.unlink()
+        self.init()
+        self.add("D", "COMMITTED", "unit U1 plan", "F1", "--unit", "U1")
+        self.add("A", "DISPATCHED", "round 1", "brief")
+        self.add("A", "ZERO-DELTA", "nothing", "report", "--id", "A1")
+        self.store("render", "--record", str(self.rec), "--out",
+                   str(self.md))
+        v = run(RECORD, ["closure", "--tracker", str(self.md)], self.dir)[0]
+        self.assertEqual((v["verdict"], v["absence_units"]),
+                         ("CLOSURE_LIVE", []), v)
+
+
 class TestVerdictContract(Fixture):
     """Every verdict carries a route from the shared closed vocabulary
     and a non-empty next action (change 4: the tool, not the page,
@@ -624,6 +841,20 @@ class TestVerdictContract(Fixture):
         self.assertEqual([v["verdict"] for v in seen],
                          ["ENTRY_WRITTEN", "REFUSED", "RENDERED",
                           "USAGE_ERROR", "RECORD_MISSING"])
+
+    def test_label_verdict_registered_with_next(self):
+        sys.path.insert(0, str(SCRIPTS))
+        import statiker_emit
+        import statiker_store
+        route, code = statiker_store.VERDICTS["LABEL_WRITTEN"]
+        self.assertIn(route, statiker_emit.ROUTE_VOCABULARY)
+        self.assertEqual((route, code), ("proceed", 0))
+        self.init()
+        v, _ = self.store("label", "--record", str(self.rec), "--kind",
+                          "intent", "--text", "x")
+        self.assertTrue(v.get("next", "").strip(), v)
+        self.assertEqual(set(v) - {"verdict", "route", "next"},
+                         {"label", "seq"})
 
 
 if __name__ == "__main__":

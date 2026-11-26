@@ -14,11 +14,20 @@ rebuild proceeds.
   cycle    --record P                 opens the next `## Cycle <n>`
   add      --record P --class F|D|R|A|V --tag TAG --body B --basis X
            [--id <C><n>] [--unit U<k> | --record-scope]
+                (--record-scope also takes the body
+                 `unit U<k> ABSENCE — <why>`)
            [--round A<n> --severity critical|important|minor
             --evidence probe|trace|contradiction|judgment
             --kind design|record|shadow]    a NEW F finding's fields,
                                             all four or none
            [--settled]                      F INVALIDATED only
+  label    --record P --kind intent --text T          INTENT: <T>
+           --kind irreversible --unit U<k> --text T   unit U<k> irreversible: <T>
+           --kind containment --text <path>           CONTAINMENT: <path>
+           --kind landed --unit U<k>
+                (--sha <7-40 hex> | --already-present)
+                                   blank line, then `  unit U<k> landed: <..>`
+                                   (the label lines the gates read)
   status   --record P [--status S] [--phase P]
   settled  --record P                 lists the settled findings
   round-gate --record P               the stop rule over the attack rounds
@@ -59,6 +68,9 @@ _ALL_TAGS = sorted({t for ts in CLASS_TAGS.values() for t in ts} | {"READY"},
 TAG_LITERAL_RE = re.compile(
     r"\[\s*(" + "|".join(map(re.escape, _ALL_TAGS)) + r")\s*\]", re.I)
 SCOPE_OPENER_RE = re.compile(r"(?i)^\s*(units?\s+U\d|record\s*:)")
+ABSENCE_BODY_RE = re.compile(r"^unit U[1-9]\d* ABSENCE — \S")
+SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
+LABEL_KINDS = ("intent", "irreversible", "containment", "landed")
 UNIT_RE = re.compile(r"^U[1-9]\d*$")
 ID_RE = re.compile(r"^([FDRAV])([1-9]\d*)$")
 BUDGET_RE = re.compile(
@@ -76,6 +88,7 @@ VERDICTS = {
     "REQUIREMENT_WRITTEN": ("proceed", 0),
     "CYCLE_OPENED": ("proceed", 0),
     "ENTRY_WRITTEN": ("proceed", 0),
+    "LABEL_WRITTEN": ("proceed", 0),
     "STATUS_WRITTEN": ("proceed", 0),
     "RENDERED": ("proceed", 0),
     "SETTLED_LISTED": ("proceed", 0),
@@ -146,7 +159,7 @@ class State:
         self.requirements = [e for e in events if e["kind"] == "requirement"]
         self.entries = [e for e in events if e["kind"] == "entry"]
         self.cycles = sum(1 for e in events if e["kind"] == "cycle")
-        self.head_closed = any(e["kind"] in ("cycle", "entry")
+        self.head_closed = any(e["kind"] in ("cycle", "entry", "label")
                                for e in events)
         self.status, self.phase = "in-progress", "investigate-design"
         for e in events:
@@ -202,7 +215,9 @@ def build_entry(state, a):
             f"use one of: {', '.join(CLASS_TAGS[cls])}"))
     check_text("body", a.body, problems)
     check_text("basis", a.basis, problems)
-    if a.body and SCOPE_OPENER_RE.match(a.body):
+    absence = bool(a.record_scope and a.body
+                   and ABSENCE_BODY_RE.match(a.body.strip()))
+    if a.body and SCOPE_OPENER_RE.match(a.body) and not absence:
         problems.append(problem(
             "body-scope", "--body opens with a scope word",
             "drop it from --body and pass --unit U<k> or --record-scope"))
@@ -309,6 +324,61 @@ def check_finding_fields(state, a, cls, problems):
         return {}
     return {"round": a.round, "severity": a.severity,
             "evidence": a.evidence, "finding_kind": a.kind}
+
+
+def build_label(a):
+    """D12: a label line the record gates read, validated at the write."""
+    problems = []
+    kind = a.label_kind
+    if kind not in LABEL_KINDS:
+        problems.append(problem(
+            "label-kind", f"kind {kind!r} is not a label kind",
+            f"use one of: {', '.join(LABEL_KINDS)}"))
+        raise Refusal(problems)
+    allowed = {"intent": {"text"}, "irreversible": {"unit", "text"},
+               "containment": {"text"},
+               "landed": {"unit", "sha", "already_present"}}[kind]
+    given = {"text": a.text, "unit": a.unit, "sha": a.sha,
+             "already_present": a.already_present or None}
+    extra = [f"--{k.replace('_', '-')}" for k, v in given.items()
+             if v is not None and k not in allowed]
+    if extra:
+        problems.append(problem(
+            "label-extra", f"{', '.join(extra)} does not belong to a "
+            f"{kind} label", "drop it"))
+    if kind in ("irreversible", "landed"):
+        if a.unit is None:
+            problems.append(problem(
+                "label-missing", f"a {kind} label needs --unit U<k>",
+                "name the unit"))
+        elif not UNIT_RE.match(a.unit):
+            problems.append(problem(
+                "unit", f"unit {a.unit!r} is not U<k>",
+                "write the unit as U1, U2, ..."))
+    event = {"kind": "label", "label": kind}
+    if kind != "landed":
+        check_text("text", a.text, problems)
+        if a.text is not None:
+            event["text"] = a.text.strip()
+    else:
+        if a.sha is not None and a.already_present:
+            problems.append(problem(
+                "landed-form", "--sha and --already-present together",
+                "give exactly one"))
+        elif a.sha is None and not a.already_present:
+            problems.append(problem(
+                "landed-form", "a landed label needs --sha or "
+                "--already-present", "give exactly one"))
+        elif a.sha is not None and not SHA_RE.match(a.sha):
+            problems.append(problem(
+                "landed-sha", f"{a.sha!r} is not a 7-40 character hex sha",
+                "paste the commit sha from the git tool's verdict"))
+        event["sha"] = a.sha if a.sha is not None else "already-present"
+    if a.unit is not None and kind in ("irreversible", "landed"):
+        event["unit"] = a.unit
+    if problems:
+        raise Refusal(problems)
+    return event
 
 
 def field_suffix(e):
@@ -423,6 +493,13 @@ def cmd_add(a):
            id=ev["id"], tag=ev["tag"], seq=ev["seq"])
 
 
+def cmd_label(a):
+    require_record(a.record)
+    ev = guarded(a.record, lambda s: build_label(a))
+    finish("LABEL_WRITTEN", "render before a gate reads it",
+           label=ev["label"], seq=ev["seq"])
+
+
 def cmd_status(a):
     require_record(a.record)
 
@@ -482,6 +559,20 @@ def render(events):
         if e["kind"] == "cycle":
             out += ["", f"## Cycle {e['n']}", ""]
             cycle_open = True
+        elif e["kind"] == "label":
+            if not cycle_open:
+                out += ["", "## Cycle 1", ""]
+                cycle_open = True
+            k = e["label"]
+            if k == "intent":
+                out.append(f"INTENT: {defang(e['text'])}")
+            elif k == "irreversible":
+                out.append(f"unit {e['unit']} irreversible: "
+                           f"{defang(e['text'])}")
+            elif k == "containment":
+                out.append(f"CONTAINMENT: {defang(e['text'])}")
+            else:
+                out += ["", f"  unit {e['unit']} landed: {e['sha']}"]
         elif e["kind"] == "entry":
             if not cycle_open:
                 out += ["", "## Cycle 1", ""]
@@ -640,6 +731,13 @@ def main():
     p.add_argument("--evidence")
     p.add_argument("--kind")
     p.add_argument("--settled", action="store_true")
+    p = sub.add_parser("label")
+    p.add_argument("--record", required=True)
+    p.add_argument("--kind", dest="label_kind", required=True)
+    p.add_argument("--text")
+    p.add_argument("--unit")
+    p.add_argument("--sha")
+    p.add_argument("--already-present", action="store_true")
     p = sub.add_parser("status")
     p.add_argument("--record", required=True)
     p.add_argument("--status")
@@ -653,7 +751,7 @@ def main():
     p.add_argument("--out", required=True)
     a = ap.parse_args()
     handlers = {"init": cmd_init, "require": cmd_require, "cycle": cmd_cycle,
-                "add": cmd_add, "status": cmd_status, "render": cmd_render,
+                "add": cmd_add, "label": cmd_label, "status": cmd_status, "render": cmd_render,
                 "settled": cmd_settled, "round-gate": cmd_round_gate}
     try:
         handlers[a.cmd](a)
