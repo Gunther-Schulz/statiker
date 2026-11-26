@@ -68,3 +68,29 @@ makes.
 The 2026-11-07 prediction in the proposal file graded an earlier rule
 (the "structural repair" reading); this file replaces it for the
 2026-11-26 rule.
+
+## Results (graded 2026-11-26; predictions above unchanged)
+
+Grader: opus, fresh context, blind to this file, read-only
+(opus-st99-tracker-reading, six-part report). The desk re-opened the
+deciding claims at their sources before booking:
+- drain-effect-alarms.md:148, F58: MAJOR, executed on Postgres 17, "RAISED CheckViolationError".
+- drain-effect-alarms.md:173, the A4 dispatch line: "of A3's six design findings one sat on a desk repair (F59) and five on cycle 1 ground no round had bitten".
+- azuro-feed-port.md:132, F36: "F24's handicap clause is false as stated".
+- beat-the-books 6e2aee18: the fix, "the signed line in parentheses".
+
+**Predictions: REFUTED.**
+- bt-77: predicted stop after A2. The rule DISPATCHES A3, because A2's findings carry executed probes (F35, F36, F37, F38). The real run stopped on an operator act (D22). Kill count 1 (F36), under the clause reading of the delta.
+- bt-68: the predicted stop after A4 holds under the lenient probe reading. Under the strict reading the run stops after A1, because the MAJORs F29 and F30 rest on traces. Kill count 1 (F58: real, on unchanged ground, never verified).
+- 2026-09-25: the stop lands at A4 (strict) or A5 (lenient), consistent with "no later than A5". But the kill count is 2-3 (F66f and F83 S3, plus F83 S1 under the strict reading), not "at most 1 and caught by V1".
+- Route B: changes no stop point, as predicted, but for a different reason: no finding in any tracker quotes record text. bt-68's F29/F30 cite ids only.
+
+**The rule fails the registered criterion.** Under the clause reading of the delta, the kill count is above zero for an Important finding in all three runs, whichever probe reading is used. It passes only under the lenient probe reading plus a unit-grain delta, and there rule 2 restricts almost nothing: in bt-68 and bt-77 every unit was re-issued after every round.
+
+**The finding that matters more.** 46 design findings from round 2 on: 25 real, 1 noise, 20 not determinable. Most of the undeterminable ones belong to exported units that were never built. bt-77, whose items were all built, has 11 of 12 real. The premise behind point 3, that later rounds sample noise from a design that is already sound, is not supported. Later rounds found real defects, including ones round 1 wrongly affirmed (F36 over F24) and ones on ground no earlier round had covered (bt-68 A3, five of six). Verify does not cover that ground: bt-77's verifies graded the export, and bt-68 never reached verify.
+
+**Ambiguities in the rule text** (grader, part 6): who must run the probe and what it must show; delta grain (clause vs unit); "interfaces" undefined; whether R-amendments and narrowings count as delta; rounds the rule does not govern (a tool-forced round, rounds after a narrowing, findings exported into items, the rule against an operator-derived closing policy).
+
+**Limits.** "Real" for F66f rests on an operator re-decision (F81), and for F75 on a prod count; neither was on the evidence list. Every "verify would probably catch it" in the report is inferred and unverified. The grader's reads of bt-77's D13-D27 were cut at about 420 characters.
+
+**Consequence for st-99.** Point 3 of the 2026-11-26 revision (delta-only rounds after round 1) is refuted on the record. It is an operator decision, so its reversal goes to the operator before the stop rule is built.
