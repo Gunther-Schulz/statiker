@@ -438,6 +438,12 @@ def run_battery(git_script, record_script, root):
     driven against a planted copy (its red arrangement)."""
     env = battery_env()
     root = Path(root)
+    # st-99 review I7: seal-path now creates its namespace directories
+    # under HOME, so the battery's rows run with a writable HOME inside
+    # its own temp root (still outside every repo and outside any
+    # declared containment path, which the containment-hold row needs)
+    (root / "home").mkdir(parents=True, exist_ok=True)
+    env["HOME"] = str(root / "home")
     repo = root / "repo"
     (repo / ".clippy" / "runs").mkdir(parents=True)
     outside = root / "outside"          # deliberately NOT a repo
