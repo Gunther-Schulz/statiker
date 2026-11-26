@@ -321,7 +321,23 @@ Everything below is derived, not measured.
    Open for the desk: the storage form, and how a resumed run reads
    an old prose tracker (the no-migration rule of the trial stands,
    so the default is that old trackers are not resumed).
-3. **STOP RULE: whole design once, then only the delta.**
+3. **SUPERSEDED the same day (operator, 2026-11-26: "yes").** The
+   tracker reading refuted the delta-only rule below: under it each
+   of the three recorded runs ships at least one real Important defect
+   that verify never caught (dev-notes/2026-11-26-st99-tracker-reading-
+   preregistration.md, Results). The rule the rebuild builds instead:
+   - every round attacks the whole design;
+   - a further round runs only while the last round returned an
+     Important finding backed by an executed probe or a fully cited
+     trace (the trace is the route for a design-stage defect with
+     nothing runnable yet);
+   - every finding below Important is fixed with its own red-first
+     test and never sustains a round;
+   - contested findings stay settled; paraphrase-back stays.
+   Run speed comes from smaller units at seed, not from cutting
+   rounds. The superseded text follows, kept for the record.
+
+   **(superseded) STOP RULE: whole design once, then only the delta.**
    - Round 1 attacks the whole design.
    - Each later round attacks only what the repairs changed, plus the
      interfaces of what changed.
