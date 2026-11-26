@@ -20,6 +20,7 @@ rebuild proceeds.
                                             all four or none
            [--settled]                      F INVALIDATED only
   status   --record P [--status S] [--phase P]
+  settled  --record P                 lists the settled findings
   render   --record P --out T         writes the tracker
 
 Every invocation ends in exactly one line
@@ -76,6 +77,7 @@ VERDICTS = {
     "ENTRY_WRITTEN": ("proceed", 0),
     "STATUS_WRITTEN": ("proceed", 0),
     "RENDERED": ("proceed", 0),
+    "SETTLED_LISTED": ("proceed", 0),
     "REFUSED": ("repair-from-verdict", 2),
     "RECORD_EXISTS": ("barred", 2),
     "RECORD_MISSING": ("halt", 3),
@@ -239,6 +241,18 @@ def build_entry(state, a):
     else:
         entry_id = state.next_id(cls)
     fields = check_finding_fields(state, a, cls, problems)
+    if a.settled:
+        if cls != "F":
+            problems.append(problem(
+                "settled-class", "--settled is for findings (--class F)",
+                "drop --settled"))
+        elif tag != "INVALIDATED":
+            problems.append(problem(
+                "settled-tag", "--settled needs --tag INVALIDATED",
+                "a settled finding is an invalidated one; drop --settled "
+                "or invalidate the finding"))
+        else:
+            fields["settled"] = True
     if problems:
         raise Refusal(problems)
     return {"kind": "entry", "id": entry_id, "class": cls, "tag": tag,
@@ -472,6 +486,8 @@ def render(events):
             elif e["scope"]:
                 body = f"{e['scope']} {body}"
             body += field_suffix(e)
+            if e.get("settled"):
+                body += " (settled)"
             out.append(f"- {e['id']} [{e['tag']}] {body} — basis: "
                        f"{defang(e['basis'])}")
     return "\n".join(out) + "\n"
@@ -493,6 +509,37 @@ def cmd_render(a):
     finish("RENDERED", "the tracker is current; run the record gates "
            "over it", out=a.out, events=len(events),
            entries=sum(1 for e in events if e["kind"] == "entry"))
+
+
+def load_state(path):
+    require_record(path)
+    try:
+        return State(read_events(path))
+    except ValueError as e:
+        finish("RECORD_CORRUPT", "stop: the record does not parse; the "
+               "operator decides how it is repaired",
+               record=path, error=str(e))
+
+
+def by_id(state, cls):
+    """{id: [events in order]} for one class, ids in numeric order."""
+    groups = {}
+    for e in state.entries:
+        if e["class"] == cls:
+            groups.setdefault(e["id"], []).append(e)
+    return dict(sorted(groups.items(),
+                       key=lambda kv: int(kv[0][1:])))
+
+
+def cmd_settled(a):
+    st = load_state(a.record)
+    findings = [{"id": i, "finding": evs[0]["body"],
+                 "basis": evs[-1]["basis"]}
+                for i, evs in by_id(st, "F").items()
+                if evs[-1]["tag"] == "INVALIDATED" and evs[-1].get("settled")]
+    finish("SETTLED_LISTED",
+           "carry this list verbatim into the next attack round's brief "
+           "as the settled list", findings=findings)
 
 
 # ---------------------------------------------------------------- main
@@ -535,16 +582,20 @@ def main():
     p.add_argument("--severity")
     p.add_argument("--evidence")
     p.add_argument("--kind")
+    p.add_argument("--settled", action="store_true")
     p = sub.add_parser("status")
     p.add_argument("--record", required=True)
     p.add_argument("--status")
     p.add_argument("--phase")
+    p = sub.add_parser("settled")
+    p.add_argument("--record", required=True)
     p = sub.add_parser("render")
     p.add_argument("--record", required=True)
     p.add_argument("--out", required=True)
     a = ap.parse_args()
     handlers = {"init": cmd_init, "require": cmd_require, "cycle": cmd_cycle,
-                "add": cmd_add, "status": cmd_status, "render": cmd_render}
+                "add": cmd_add, "status": cmd_status, "render": cmd_render,
+                "settled": cmd_settled}
     try:
         handlers[a.cmd](a)
     except SystemExit:

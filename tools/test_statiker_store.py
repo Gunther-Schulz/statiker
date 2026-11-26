@@ -385,6 +385,61 @@ class TestFindingFields(Fixture):
 
 
 
+class TestSettled(Fixture):
+    """D6/D7: --settled on an INVALIDATED F, and the `settled` verb."""
+
+    def settled(self):
+        return self.store("settled", "--record", str(self.rec))
+
+    def test_settled_refused_off_f_invalidated(self):
+        self.init()
+        v, _ = self.add("F", "VERIFIED", "f", "x", "--settled")
+        self.assertEqual(v["verdict"], "REFUSED", v)
+        self.assertIn("settled-tag", [p["code"] for p in v["problems"]])
+        v, _ = self.add("D", "INVALIDATED", "d", "x", "--settled")
+        self.assertIn("settled-class", [p["code"] for p in v["problems"]])
+        self.assertEqual(len(self.rec.read_text().splitlines()), 2)
+
+    def test_settled_stored_and_rendered(self):
+        self.init()
+        v, _ = self.add("F", "INVALIDATED", "claim", "misread: x", "--settled")
+        self.assertEqual(v["verdict"], "ENTRY_WRITTEN", v)
+        ev = json.loads(self.rec.read_text().splitlines()[-1])
+        self.assertIs(ev["settled"], True)
+        self.assertEqual(self.rendered_lint()["verdict"], "LINT_CLEAN")
+        self.assertIn("- F1 [INVALIDATED] claim (settled) — basis: misread: x",
+                      self.md.read_text())
+
+    def test_settled_verb_lists_only_live_settled(self):
+        self.init()
+        self.add("F", "PENDING", "settled one", "x")               # F1
+        self.add("F", "INVALIDATED", "never settled", "y")         # F2
+        self.add("F", "PENDING", "retagged later", "x")            # F3
+        self.add("F", "PENDING", "plain open", "x")                # F4
+        self.add("F", "INVALIDATED", "settled one-late", "why1",
+                 "--id", "F1", "--settled")
+        self.add("F", "INVALIDATED", "r", "why3", "--id", "F3", "--settled")
+        self.add("F", "PENDING", "r", "reopened", "--id", "F3")
+        v, code = self.settled()
+        self.assertEqual((v["verdict"], v["route"], code),
+                         ("SETTLED_LISTED", "proceed", 0), v)
+        self.assertEqual(v["findings"], [
+            {"id": "F1", "finding": "settled one", "basis": "why1"}])
+        self.assertTrue(v["next"].strip())
+
+    def test_settled_empty_and_missing_and_corrupt(self):
+        self.init()
+        v, code = self.settled()
+        self.assertEqual((v["verdict"], v["findings"], code),
+                         ("SETTLED_LISTED", [], 0))
+        v, _ = self.store("settled", "--record", str(self.dir / "no.jsonl"))
+        self.assertEqual(v["verdict"], "RECORD_MISSING")
+        with open(self.rec, "a") as f:
+            f.write('{"seq": 99}\n')
+        v, _ = self.settled()
+        self.assertEqual(v["verdict"], "RECORD_CORRUPT")
+
+
 class TestVerdictContract(Fixture):
     """Every verdict carries a route from the shared closed vocabulary
     and a non-empty next action (change 4: the tool, not the page,
