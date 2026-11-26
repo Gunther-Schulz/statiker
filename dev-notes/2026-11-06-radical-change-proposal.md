@@ -276,3 +276,90 @@ core. Against that goal:
   - keep deploy and rollout in its own pipeline.
   Attended mode and the held outward acts already cover part of this.
   The rest is a profile, not new machinery.
+
+## Revision 2026-11-26: method and order changed (operator GO)
+
+Desk: fable session of 2026-11-26, asked for a fresh read. The
+operator's decision, verbatim: "ok lets do all this". This revision
+supersedes the ORDER and the METHOD of changes 1, 3 and 4 above. It
+is the build desk's starting brief. Design details below are the
+desk's to settle. The four directions are decided.
+
+Observed on 2026-11-26:
+- `wc -c plugin/skills/statiker/SKILL.md` prints 118715. Section
+  sizes by heading: the record 480 lines, route vocabulary 142, the
+  attack 441.
+- `statiker_record.py` registers the subcommands `closure`, `filter`,
+  `pinned`, `verify-gate`, `tripwire`, `quote` and a looped group
+  (lines 3581 to 3602). A grep for file writes finds stdout and one
+  `--out` file. NOT verified by a full read: that no verb writes a
+  record line. The build desk checks this first.
+- SKILL.md lines 1398 and 1413 name a round "over the whole design".
+- Suite: 750 passed.
+
+Everything below is derived, not measured.
+
+1. **METHOD: rebuild from the core, do not refactor down.** The old
+   page stays whole at tag `pre-radical-2026-11-06`. A new page is
+   written from the value core the economics lens names (the forcing
+   point that makes the fresh round happen, the round, a record
+   sufficient for the round and a successor), under a byte limit
+   enforced by a test from the first commit. An old clause returns
+   only when its failure recurs on the new page. Precedent: the
+   operator corpus shrink of 2026-11-02 (tag
+   `corpus-pre-shrink-2026-11-02`). Reason: lap A of the compression
+   pass overran 14 of 15 rewrite targets, because editing a fire-born
+   clause keeps its reason alive.
+   Change 3 above (role files per reader) is the new page's shape,
+   not a separate step.
+2. **ORDER: the record becomes tool-written data FIRST.** Tool verbs
+   write structured record entries and validate them at the write.
+   The tracker a human reads is rendered from that data. The page
+   then teaches no grammar. This comes before the stop rule, because
+   a stop rule over the prose grammar needs new record forms, and
+   new record forms are the class that drew the review blockers.
+   Open for the desk: the storage form, and how a resumed run reads
+   an old prose tracker (the no-migration rule of the trial stands,
+   so the default is that old trackers are not resumed).
+3. **STOP RULE: whole design once, then only the delta.**
+   - Round 1 attacks the whole design.
+   - Each later round attacks only what the repairs changed, plus the
+     interfaces of what changed.
+   - A further round runs only on a finding at Important or above
+     that carries an executed probe.
+   - Every other finding is fixed with its own red-first test.
+   - Whole-design coverage after round 1 belongs to verify.
+   This REPLACES two sentences of the 2026-11-07 revision: "The final
+   round still covers the whole design", and the desk's own judgment
+   of whether its repair "changed the design's structure". The first
+   recreates the non-convergence, because a fresh attacker reading a
+   whole design always samples something new. The second has the
+   desk grading its own repair.
+   Open for the desk: a design-stage defect with nothing runnable yet
+   cannot carry an executed probe, so it needs a second route into a
+   further round. Settled findings and paraphrase-back stay as in
+   change 1 and change 2.
+4. **TEST BED: the new version's first real run is its field test.**
+   The rebuild itself is NOT run under statiker 0.2.105. That version
+   has the stop defect, and a run on it would end on an operator act
+   again. The rebuild is built by an opus desk under the
+   refactor-period rules (red-first tests, suite green, one
+   fresh-context review before the first real run). Which project
+   takes that first run stays the operator's decision (st-100). Desk
+   preference: the lifecycle repo, fit not yet checked.
+
+5. **REVIEWS: none during the build, one at the very end.** Operator,
+   2026-11-26, verbatim: "i tink we should skip teh review rounds or
+   only havea one at the very end". Desk reading: this concerns the
+   reviews of the BUILD, not the attack rounds inside statiker runs.
+   Of the two options the desk takes the second: no review while the
+   rebuild is in flight, and ONE fresh-context review over the
+   finished whole, before the first real run. That equals the
+   refactor period's floor (CLAUDE.md, REFACTOR PERIOD, floor (b)),
+   so no rule changes. Skipping it entirely would move defect
+   discovery into the first real run.
+
+What stays from the earlier text: the tracker reading of the three
+recorded runs with its registered prediction, the sample probe before
+the full build, the shadow read-only lane inside real runs, and the
+candidates listed after the GO.
