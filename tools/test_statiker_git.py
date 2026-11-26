@@ -2645,6 +2645,13 @@ def expected_seal_species(main_top_real, tracker_filename, round_, home):
 
 
 class TestSealPath(GitFixture):
+    def setUp(self):
+        super().setUp()
+        # seal-path creates its directories (st-99 I7): HOME must be
+        # writable, not the hermetic /nonexistent sentinel
+        self.env["HOME"] = str(Path(self._tmp.name) / "home")
+        os.makedirs(self.env["HOME"])
+
     def test_paths_equal_the_pinned_derivation(self):
         self.write(".clippy/runs/t.md", self.GATE_CLEAN_TRACKER)
         p = self.tool("seal-path", "--tracker", ".clippy/runs/t.md",
@@ -2711,6 +2718,75 @@ class TestSealPath(GitFixture):
         v = self.verdict(p)
         self.assertEqual(v["verdict"], "USAGE_ERROR")
         self.assertEqual(p.returncode, 3)
+
+
+class TestSealPathCreatesDirs(GitFixture):
+    """st-99 review repair C, I7: seal-path creates the parent
+    directories of every path it prints (own namespace only), so the
+    record tool's `filter --out <artifact path>` works in a repo the
+    tool has not seen."""
+
+    RECORD = (REPO_ROOT / "plugin" / "skills" / "statiker" / "scripts"
+              / "statiker_record.py")
+
+    def setUp(self):
+        super().setUp()
+        self.home = Path(self._tmp.name) / "home"
+        self.home.mkdir()
+        self.env["HOME"] = str(self.home)
+
+    def test_seal_path_then_filter_out_writes_the_artifact(self):
+        self.write(".clippy/runs/t.md", self.GATE_CLEAN_TRACKER)
+        self.git("add", ".clippy/runs/t.md")
+        self.git("commit", "-m", "tracker")
+        sha = self.git("rev-parse", "HEAD").stdout.strip()
+        p = self.tool("seal-path", "--tracker", ".clippy/runs/t.md",
+                      "--round", "A1")
+        v = self.verdict(p)
+        self.assertEqual(v["verdict"], "SEAL_PATH", p.stdout + p.stderr)
+        for species in ("seal", "queue", "paths", "artifact", "report",
+                        "comparison"):
+            self.assertTrue(os.path.isdir(os.path.dirname(v[species])),
+                            species)
+            self.assertFalse(os.path.exists(v[species]), species)
+        q = subprocess.run(
+            [sys.executable, str(self.RECORD), "filter",
+             "--tracker", ".clippy/runs/t.md", "--sha", sha,
+             "--out", v["artifact"]],
+            cwd=self.repo, env=self.env, capture_output=True, text=True,
+            timeout=60)
+        self.assertIn("ARTIFACT_WRITTEN", q.stdout, q.stdout + q.stderr)
+
+    def test_creation_failure_halts(self):
+        # HOME is a regular FILE: mkdir under it raises OSError
+        bad = Path(self._tmp.name) / "homefile"
+        bad.write_text("x")
+        self.env["HOME"] = str(bad)
+        self.write(".clippy/runs/t.md", self.GATE_CLEAN_TRACKER)
+        p = self.tool("seal-path", "--tracker", ".clippy/runs/t.md",
+                      "--round", "A1")
+        v = self.verdict(p)
+        self.assertNotEqual(v["verdict"], "SEAL_PATH")
+        self.assertNotEqual(p.returncode, 0)
+
+
+class TestPreflightRecordIgnored(GitFixture):
+    """st-99 review repair C, M6: preflight checks the sibling .jsonl
+    record file for git-ignore, not only the tracker."""
+
+    TRACKER = ".clippy/runs/t.md"
+
+    def test_ignored_record_file_is_unpinnable(self):
+        self.write(".gitignore", "*.jsonl\n")
+        self.git("add", ".gitignore")
+        self.git("commit", "-m", "ignore jsonl")
+        v = self.verdict(self.tool("preflight", "--tracker", self.TRACKER))
+        self.assertEqual(v["verdict"], "PREFLIGHT_UNPINNABLE_TRACKER", v)
+        self.assertEqual(v["record"], ".clippy/runs/t.jsonl")
+
+    def test_same_repo_without_the_rule_is_ok(self):
+        v = self.verdict(self.tool("preflight", "--tracker", self.TRACKER))
+        self.assertEqual(v["verdict"], "PREFLIGHT_OK", v)
 
 
 class TestD10NextField(GitFixture):

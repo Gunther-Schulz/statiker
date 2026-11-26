@@ -525,6 +525,21 @@ def cmd_seal_path(repo, args):
     main_top_real = main_toplevel_real(repo)
     key = repo_key(main_top_real)
     paths = seal_namespace_paths(key, tracker_filename, args.round)
+    # st-99 review I7: the printed paths must be usable as they stand
+    # (`filter --out <artifact>` refuses a missing parent directory):
+    # create the parents, inside the two namespace roots only, never a
+    # file.
+    seal_base, artifact_base = seal_namespace_roots(key)
+    for d in {os.path.dirname(v) for v in paths.values()}:
+        if d not in (str(seal_base), str(artifact_base)):
+            raise Halt("USAGE_ERROR",
+                       error=f"seal-path parent outside its namespace: {d}")
+        try:
+            os.makedirs(d, exist_ok=True)
+        except OSError as exc:
+            raise Halt("USAGE_ERROR",
+                       error=f"cannot create seal directory {d}: "
+                             f"{type(exc).__name__}: {exc}")
     finish("SEAL_PATH", 0, repo_key=key, tracker=tracker_rel,
           round=args.round, **paths)
 
@@ -1265,6 +1280,18 @@ def cmd_preflight(repo, args):
                ops=ops, branch=branch, worktree=worktree,
                note="the repo ignores the tracker path: the run cannot "
                     "pin its record here — surface before any design work")
+    # st-99 review M6: the run's record is the sibling `.jsonl`, pinned
+    # the same way; whether or not it exists yet
+    record_rel = (tracker_rel[:-3] if tracker_rel.endswith(".md")
+                  else tracker_rel) + ".jsonl"
+    if not repo.is_tracked(record_rel) and repo.is_ignored(record_rel):
+        say(f"the run's record file is git-ignored: {record_rel}")
+        finish("PREFLIGHT_UNPINNABLE_TRACKER", 2, tracker=tracker_rel,
+               record=record_rel, ops=ops, branch=branch,
+               worktree=worktree,
+               note="the repo ignores the run's record file: the run "
+                    "cannot pin its record here — surface before any "
+                    "design work")
 
     # st-74/st-64: two facts named on EVERY PREFLIGHT_OK, containment
     # declared or not — the desk sees them before any design work.
