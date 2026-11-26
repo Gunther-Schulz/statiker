@@ -440,6 +440,136 @@ class TestSettled(Fixture):
         self.assertEqual(v["verdict"], "RECORD_CORRUPT")
 
 
+class TestRoundGate(Fixture):
+    """D4: the stop rule, `round-gate`, one arm per verdict plus the
+    qualification boundaries."""
+
+    def gate(self):
+        return self.store("round-gate", "--record", str(self.rec))
+
+    def rnd(self, n, tag):
+        a = f"A{n}"
+        self.add("A", "DISPATCHED", f"round {n}", "brief")
+        if tag != "DISPATCHED":
+            self.add("A", tag, f"round {n} returned", "report", "--id", a)
+
+    def finding(self, rnd, sev="important", ev="probe", kind="design",
+                tag="PENDING"):
+        v, _ = self.add("F", "PENDING", "a finding", "x", "--round",
+                        f"A{rnd}", "--severity", sev, "--evidence", ev,
+                        "--kind", kind)
+        self.assertEqual(v["verdict"], "ENTRY_WRITTEN", v)
+        if tag != "PENDING":
+            self.add("F", tag, "later", "y", "--id", v["id"])
+        return v["id"]
+
+    def expect(self, verdict, route, code):
+        v, c = self.gate()
+        self.assertEqual((v["verdict"], v["route"], c),
+                         (verdict, route, code), v)
+        self.assertTrue(v["next"].strip())
+        return v
+
+    def test_round_in_flight(self):
+        self.init()
+        self.rnd(1, "DISPATCHED")
+        v = self.expect("ROUND_IN_FLIGHT", "barred", 2)
+        self.assertEqual(v["round"], "A1")
+
+    def test_round_in_flight_after_a_resolved_round(self):
+        self.init()
+        self.rnd(1, "BIT")
+        self.rnd(2, "DISPATCHED")
+        v = self.expect("ROUND_IN_FLIGHT", "barred", 2)
+        self.assertEqual(v["round"], "A2")
+
+    def test_stale_dispatch_below_resolved_round_is_not_in_flight(self):
+        self.init()
+        self.rnd(1, "DISPATCHED")
+        self.rnd(2, "ZERO-DELTA")
+        self.expect("DESIGN_CLOSED", "proceed", 0)
+
+    def test_no_round_yet(self):
+        self.init()
+        self.expect("NO_ROUND_YET", "proceed", 0)
+        self.rnd(1, "VOID")
+        self.expect("NO_ROUND_YET", "proceed", 0)
+
+    def test_round_owed(self):
+        self.init()
+        self.rnd(1, "BIT")
+        f = self.finding(1)
+        v = self.expect("ROUND_OWED", "proceed", 0)
+        self.assertEqual((v["round"], v["findings"]), ("A1", [f]))
+
+    def test_rounds_spent(self):
+        self.init()
+        for n in (1, 2, 3):
+            self.rnd(n, "ZERO-DELTA")
+        self.rnd(4, "BIT")
+        f = self.finding(4, sev="critical", ev="trace")
+        v = self.expect("ROUNDS_SPENT", "surface", 2)
+        self.assertEqual((v["round"], v["findings"], v["rounds_used"],
+                          v["rounds_budget"]), ("A4", [f], 4, 4))
+
+    def test_void_round_does_not_count_against_budget(self):
+        self.init()
+        for n in (1, 2, 3):
+            self.rnd(n, "BIT")
+        f = self.finding(3)
+        self.rnd(4, "VOID")
+        v = self.expect("ROUND_OWED", "proceed", 0)
+        self.assertEqual(v["findings"], [f])
+
+    def test_design_closed_lists_open_below_bar(self):
+        self.init()
+        self.rnd(1, "BIT")
+        minor = self.finding(1, sev="minor")
+        shadow = self.finding(1, kind="shadow")
+        self.finding(1, tag="INVALIDATED")
+        v = self.expect("DESIGN_CLOSED", "proceed", 0)
+        self.assertEqual((v["round"], v["open_below_bar"]),
+                         ("A1", [minor, shadow]))
+
+    def test_below_bar_findings_do_not_owe_a_round(self):
+        for kw in ({"sev": "minor"}, {"kind": "shadow"}, {"kind": "record"},
+                   {"ev": "judgment"}, {"ev": "contradiction"},
+                   {"tag": "INVALIDATED"}):
+            with self.subTest(kw=kw):
+                self.rec.unlink(missing_ok=True)
+                self.init()
+                self.rnd(1, "BIT")
+                self.finding(1, **kw)
+                self.expect("DESIGN_CLOSED", "proceed", 0)
+
+    def test_qualifying_bars_are_met_by_each_member(self):
+        for kw in ({"sev": "critical"}, {"sev": "important", "ev": "trace"},
+                   {"tag": "VERIFIED"}):
+            with self.subTest(kw=kw):
+                self.rec.unlink(missing_ok=True)
+                self.init()
+                self.rnd(1, "BIT")
+                self.finding(1, **kw)
+                self.expect("ROUND_OWED", "proceed", 0)
+
+    def test_earlier_round_finding_does_not_count_after_later_round(self):
+        self.init()
+        self.rnd(1, "BIT")
+        self.finding(1)
+        self.rnd(2, "ZERO-DELTA")
+        v = self.expect("DESIGN_CLOSED", "proceed", 0)
+        self.assertEqual(v["open_below_bar"], [])
+
+    def test_missing_and_corrupt(self):
+        self.init()
+        v, _ = self.store("round-gate", "--record",
+                          str(self.dir / "no.jsonl"))
+        self.assertEqual(v["verdict"], "RECORD_MISSING")
+        with open(self.rec, "a") as f:
+            f.write('{"seq": 99}\n')
+        self.assertEqual(self.gate()[0]["verdict"], "RECORD_CORRUPT")
+
+
 class TestVerdictContract(Fixture):
     """Every verdict carries a route from the shared closed vocabulary
     and a non-empty next action (change 4: the tool, not the page,
@@ -451,6 +581,33 @@ class TestVerdictContract(Fixture):
         import statiker_store
         for name, (route, _) in statiker_store.VERDICTS.items():
             self.assertIn(route, statiker_emit.ROUTE_VOCABULARY, name)
+
+    def test_new_verdicts_carry_next(self):
+        seen = []
+        self.init()
+        seen.append(self.store("settled", "--record", str(self.rec))[0])
+        gate = lambda: self.store("round-gate", "--record", str(self.rec))[0]
+        seen.append(gate())
+        self.add("A", "DISPATCHED", "r", "b")
+        seen.append(gate())
+        self.add("A", "BIT", "r", "b", "--id", "A1")
+        self.add("F", "PENDING", "f", "x", "--round", "A1", "--severity",
+                 "important", "--evidence", "probe", "--kind", "design")
+        seen.append(gate())
+        for n in (2, 3, 4):
+            self.add("A", "DISPATCHED", "r", "b")
+            self.add("A", "BIT", "r", "b", "--id", f"A{n}")
+        self.add("F", "PENDING", "f", "x", "--round", "A4", "--severity",
+                 "important", "--evidence", "probe", "--kind", "design")
+        seen.append(gate())
+        self.add("A", "DISPATCHED", "r", "b")
+        self.add("A", "ZERO-DELTA", "r", "b", "--id", "A5")
+        seen.append(gate())
+        for v in seen:
+            self.assertTrue(v.get("next", "").strip(), v)
+        self.assertEqual([v["verdict"] for v in seen],
+                         ["SETTLED_LISTED", "NO_ROUND_YET", "ROUND_IN_FLIGHT",
+                          "ROUND_OWED", "ROUNDS_SPENT", "DESIGN_CLOSED"])
 
     def test_emitted_verdicts_carry_next(self):
         seen = []

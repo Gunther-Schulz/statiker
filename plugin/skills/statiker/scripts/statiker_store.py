@@ -21,6 +21,7 @@ rebuild proceeds.
            [--settled]                      F INVALIDATED only
   status   --record P [--status S] [--phase P]
   settled  --record P                 lists the settled findings
+  round-gate --record P               the stop rule over the attack rounds
   render   --record P --out T         writes the tracker
 
 Every invocation ends in exactly one line
@@ -78,6 +79,11 @@ VERDICTS = {
     "STATUS_WRITTEN": ("proceed", 0),
     "RENDERED": ("proceed", 0),
     "SETTLED_LISTED": ("proceed", 0),
+    "ROUND_IN_FLIGHT": ("barred", 2),
+    "NO_ROUND_YET": ("proceed", 0),
+    "ROUNDS_SPENT": ("surface", 2),
+    "ROUND_OWED": ("proceed", 0),
+    "DESIGN_CLOSED": ("proceed", 0),
     "REFUSED": ("repair-from-verdict", 2),
     "RECORD_EXISTS": ("barred", 2),
     "RECORD_MISSING": ("halt", 3),
@@ -542,6 +548,57 @@ def cmd_settled(a):
            "as the settled list", findings=findings)
 
 
+BUDGET_ROUNDS_RE = re.compile(r"rounds ([1-9]\d*)")
+
+
+def qualifies(first, last):
+    return (first.get("severity") in ("critical", "important")
+            and first.get("finding_kind") == "design"
+            and first.get("evidence") in ("probe", "trace")
+            and last["tag"] != "INVALIDATED")
+
+
+def cmd_round_gate(a):
+    st = load_state(a.record)
+    rounds = {i: evs[-1]["tag"] for i, evs in by_id(st, "A").items()}
+    num = lambda i: int(i[1:])
+    resolved = [i for i, t in rounds.items() if t in ("BIT", "ZERO-DELTA")]
+    latest = max(resolved, key=num, default=None)
+    floor = num(latest) if latest else 0
+    flying = [i for i, t in rounds.items()
+              if t == "DISPATCHED" and num(i) > floor]
+    if flying:
+        finish("ROUND_IN_FLIGHT",
+               f"record round {flying[-1]}'s return (BIT, ZERO-DELTA or "
+               "VOID) before asking the gate", round=flying[-1])
+    if latest is None:
+        finish("NO_ROUND_YET", "dispatch attack round 1 over the whole "
+               "design")
+    qualifying, below = [], []
+    for fid, evs in by_id(st, "F").items():
+        first, last = evs[0], evs[-1]
+        if first.get("round") != latest:
+            continue
+        if qualifies(first, last):
+            qualifying.append(fid)
+        elif last["tag"] != "INVALIDATED":
+            below.append(fid)
+    used = sum(1 for t in rounds.values() if t != "VOID")
+    budget = int(BUDGET_ROUNDS_RE.search(st.init["budget"]).group(1))
+    if qualifying and used >= budget:
+        finish("ROUNDS_SPENT", "stop and report to the operator: the round "
+               "budget is spent with an Important design finding open",
+               round=latest, findings=qualifying, rounds_used=used,
+               rounds_budget=budget)
+    if qualifying:
+        finish("ROUND_OWED", "repair each listed finding, then dispatch "
+               "the next attack round over the whole design",
+               round=latest, findings=qualifying)
+    finish("DESIGN_CLOSED", "fix each open_below_bar finding with its own "
+           "red-first test; the design phase is closed — proceed to "
+           "[READY] and the lock", round=latest, open_below_bar=below)
+
+
 # ---------------------------------------------------------------- main
 
 class Parser(argparse.ArgumentParser):
@@ -589,13 +646,15 @@ def main():
     p.add_argument("--phase")
     p = sub.add_parser("settled")
     p.add_argument("--record", required=True)
+    p = sub.add_parser("round-gate")
+    p.add_argument("--record", required=True)
     p = sub.add_parser("render")
     p.add_argument("--record", required=True)
     p.add_argument("--out", required=True)
     a = ap.parse_args()
     handlers = {"init": cmd_init, "require": cmd_require, "cycle": cmd_cycle,
                 "add": cmd_add, "status": cmd_status, "render": cmd_render,
-                "settled": cmd_settled}
+                "settled": cmd_settled, "round-gate": cmd_round_gate}
     try:
         handlers[a.cmd](a)
     except SystemExit:
