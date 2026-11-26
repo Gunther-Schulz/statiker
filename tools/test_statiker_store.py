@@ -312,6 +312,79 @@ class TestRecordIntegrity(Fixture):
                       [p["code"] for p in v["problems"]])
 
 
+class TestFindingFields(Fixture):
+    """D5: --round/--severity/--evidence/--kind on a new F entry."""
+
+    FIELDS = ("--round", "A1", "--severity", "important", "--evidence",
+              "probe", "--kind", "design")
+
+    def codes_of(self, v):
+        return [p["code"] for p in v.get("problems", [])]
+
+    def setup_round(self):
+        self.init()
+        self.add("A", "DISPATCHED", "round 1", "brief")
+        self.add("A", "BIT", "round 1 returned", "report", "--id", "A1")
+
+    def test_round_on_non_f_refused(self):
+        self.setup_round()
+        v, code = self.add("D", "PENDING", "d", "x", *self.FIELDS)
+        self.assertEqual((v["verdict"], code), ("REFUSED", 2), v)
+        self.assertIn("round-class", self.codes_of(v))
+
+    def test_round_with_id_refused(self):
+        self.setup_round()
+        self.add("F", "PENDING", "f", "x")
+        v, _ = self.add("F", "VERIFIED", "f", "x", "--id", "F1", *self.FIELDS)
+        self.assertIn("round-existing", self.codes_of(v))
+
+    def test_unknown_round_refused(self):
+        self.setup_round()
+        v, _ = self.add("F", "PENDING", "f", "x", "--round", "A2",
+                        "--severity", "minor", "--evidence", "probe",
+                        "--kind", "design")
+        self.assertIn("round-unknown", self.codes_of(v))
+        v, _ = self.add("F", "PENDING", "f", "x", "--round", "F1",
+                        "--severity", "minor", "--evidence", "probe",
+                        "--kind", "design")
+        self.assertIn("round-unknown", self.codes_of(v))
+
+    def test_missing_one_of_three_refused(self):
+        self.setup_round()
+        for drop in ("--severity", "--evidence", "--kind"):
+            args = list(self.FIELDS)
+            i = args.index(drop)
+            del args[i:i + 2]
+            before = self.rec.read_bytes()
+            v, _ = self.add("F", "PENDING", "f", "x", *args)
+            self.assertEqual(v["verdict"], "REFUSED", (drop, v))
+            self.assertIn("round-fields-missing", self.codes_of(v))
+            self.assertEqual(self.rec.read_bytes(), before)
+
+    def test_field_without_round_refused(self):
+        self.setup_round()
+        for extra in (("--severity", "minor"), ("--evidence", "probe"),
+                      ("--kind", "design")):
+            v, _ = self.add("F", "PENDING", "f", "x", *extra)
+            self.assertEqual(v["verdict"], "REFUSED", (extra, v))
+            self.assertIn("round-missing", self.codes_of(v))
+
+    def test_fields_stored_and_rendered_clean(self):
+        self.setup_round()
+        v, _ = self.add("F", "PENDING", "the gate misses X", "x", *self.FIELDS)
+        self.assertEqual(v["verdict"], "ENTRY_WRITTEN", v)
+        ev = json.loads(self.rec.read_text().splitlines()[-1])
+        self.assertEqual((ev["round"], ev["severity"], ev["evidence"],
+                          ev["finding_kind"]),
+                         ("A1", "important", "probe", "design"))
+        self.assertEqual(ev["kind"], "entry")
+        lint = self.rendered_lint()
+        self.assertEqual(lint["verdict"], "LINT_CLEAN", lint)
+        self.assertIn("the gate misses X (round A1, important, evidence "
+                      "probe, kind design) — basis: x", self.md.read_text())
+
+
+
 class TestVerdictContract(Fixture):
     """Every verdict carries a route from the shared closed vocabulary
     and a non-empty next action (change 4: the tool, not the page,

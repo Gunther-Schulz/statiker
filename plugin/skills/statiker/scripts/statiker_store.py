@@ -14,6 +14,11 @@ rebuild proceeds.
   cycle    --record P                 opens the next `## Cycle <n>`
   add      --record P --class F|D|R|A|V --tag TAG --body B --basis X
            [--id <C><n>] [--unit U<k> | --record-scope]
+           [--round A<n> --severity critical|important|minor
+            --evidence probe|trace|contradiction|judgment
+            --kind design|record|shadow]    a NEW F finding's fields,
+                                            all four or none
+           [--settled]                      F INVALIDATED only
   status   --record P [--status S] [--phase P]
   render   --record P --out T         writes the tracker
 
@@ -58,6 +63,9 @@ BUDGET_RE = re.compile(
     r"^cycles [1-9]\d* / rounds [1-9]\d* / verify [1-9]\d*"
     r"(?: / tripwire [1-9]\d*)?$")
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+SEVERITIES = ("critical", "important", "minor")
+EVIDENCES = ("probe", "trace", "contradiction", "judgment")
+KINDS = ("design", "record", "shadow")
 
 # verdict -> (route, exit code). Routes use the shared closed
 # vocabulary (statiker_emit.ROUTE_VOCABULARY).
@@ -230,11 +238,64 @@ def build_entry(state, a):
         entry_id = None
     else:
         entry_id = state.next_id(cls)
+    fields = check_finding_fields(state, a, cls, problems)
     if problems:
         raise Refusal(problems)
     return {"kind": "entry", "id": entry_id, "class": cls, "tag": tag,
             "scope": scope, "body": a.body.strip(),
-            "basis": a.basis.strip()}
+            "basis": a.basis.strip(), **fields}
+
+
+def check_finding_fields(state, a, cls, problems):
+    """D5: the round, severity, evidence and kind of a NEW finding,
+    given together or not at all. Returns the keys to store."""
+    given = {"severity": a.severity, "evidence": a.evidence,
+             "kind": a.kind}
+    if a.round is None:
+        stray = [f"--{k}" for k, v in given.items() if v is not None]
+        if stray:
+            problems.append(problem(
+                "round-missing", f"{', '.join(stray)} given without --round",
+                "name the attack round with --round A<n>, or drop them"))
+        return {}
+    if cls != "F":
+        problems.append(problem(
+            "round-class", "--round is for findings (--class F)",
+            "drop --round, --severity, --evidence and --kind"))
+    if a.id:
+        problems.append(problem(
+            "round-existing", "--round is for a NEW finding, not --id",
+            "the fields were stored when the finding was created; drop "
+            "them"))
+    m = ID_RE.match(a.round)
+    if not m or m.group(1) != "A" or int(m.group(2)) not in state.ids("A"):
+        problems.append(problem(
+            "round-unknown", f"{a.round!r} names no attack round in the "
+            "record", "record the round first (`add --class A --tag "
+            "DISPATCHED`), then give its A<n> id"))
+    absent = [f"--{k}" for k, v in given.items() if v is None]
+    if absent:
+        problems.append(problem(
+            "round-fields-missing", f"--round without {', '.join(absent)}",
+            "a round-tagged finding carries severity, evidence and kind"))
+    for k, v, allowed in (("severity", a.severity, SEVERITIES),
+                          ("evidence", a.evidence, EVIDENCES),
+                          ("kind", a.kind, KINDS)):
+        if v is not None and v not in allowed:
+            problems.append(problem(
+                f"{k}-value", f"--{k} {v!r} is not allowed",
+                f"use one of: {', '.join(allowed)}"))
+    if problems:
+        return {}
+    return {"round": a.round, "severity": a.severity,
+            "evidence": a.evidence, "finding_kind": a.kind}
+
+
+def field_suffix(e):
+    if not e.get("round"):
+        return ""
+    return (f" (round {e['round']}, {e['severity']}, evidence "
+            f"{e['evidence']}, kind {e['finding_kind']})")
 
 
 # ------------------------------------------------------------- writing
@@ -410,6 +471,7 @@ def render(events):
                 body = f"record: {body}"
             elif e["scope"]:
                 body = f"{e['scope']} {body}"
+            body += field_suffix(e)
             out.append(f"- {e['id']} [{e['tag']}] {body} — basis: "
                        f"{defang(e['basis'])}")
     return "\n".join(out) + "\n"
@@ -469,6 +531,10 @@ def main():
     p.add_argument("--id")
     p.add_argument("--unit")
     p.add_argument("--record-scope", action="store_true")
+    p.add_argument("--round")
+    p.add_argument("--severity")
+    p.add_argument("--evidence")
+    p.add_argument("--kind")
     p = sub.add_parser("status")
     p.add_argument("--record", required=True)
     p.add_argument("--status")
