@@ -56,3 +56,16 @@ red-first tests and the whole suite green per change. The desk notes
 that C1 and C2 add machine-read semantics (a verdict, a closure
 predicate); that is the class the checkpoint rule would review once
 the period ends.
+
+## Added after the repair lanes (2026-11-26)
+
+- Lane C gap, I7 follow-on: a seal-path mkdir failure (OSError) halts
+  with USAGE_ERROR, whose `next` reads "fix the invocation"; no verdict
+  fits a filesystem failure. DROPPED: the failure can only occur inside
+  statiker's own XDG state namespace, the verdict line carries the
+  error text, and minting a verdict for it buys nothing a run needs
+  now. Re-open on its first occurrence in a run.
+- Battery follow-on of I7: tools/test_contract.py's battery ran every
+  row under HOME=/nonexistent, so seal-path's new directory creation
+  failed there and SEAL_PATH went undriven. Fixed by the desk at
+  4c847e0 (writable HOME inside the battery's temp root).
