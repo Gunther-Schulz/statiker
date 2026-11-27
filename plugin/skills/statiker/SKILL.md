@@ -326,9 +326,10 @@ The budget at `init` (`cycles / rounds / verify`) is a declared
 bound. A bound reached is a stop-and-report: what was reached, the
 cause, and what remains. A run that ends without PASSED (a bound
 reached, `ROUNDS_SPENT`, a halted lock, the operator's call) writes
-`status --status FAILED` before its close. A turn ends only on a stopped run: a
-dispatch awaiting return with no other desk work owed, a hold the
-desk cannot clear, an operator decision, or the close.
+`status --status FAILED` before its close. A turn ends only on a
+stopped run: a dispatch awaiting return with no other desk work
+owed, a hold the desk cannot clear, an operator decision, or the
+close.
 
 ## Close
 
@@ -336,8 +337,9 @@ At the verdict that ends the run (PASSED, FAILED, or the operator's
 call): `status --status COMPLETE` over a PASSED verdict; otherwise
 `status --status FAILED`, written before the pin, because the lock
 gate holds on open `PENDING` entries under any other status and those
-entries belong in the close report, unrepaired. Render, then pin: `lock-commit --tracker <md> --lock-set
-<jsonl> -m <msg>`. Deliver the close report:
+entries belong in the close report, unrepaired. Render, then pin:
+`lock-commit --tracker <md> --lock-set <jsonl> -m <msg>`. Deliver
+the close report:
 
 - the verdict and its evidence;
 - every R amendment (what shipped against the letter asked);
