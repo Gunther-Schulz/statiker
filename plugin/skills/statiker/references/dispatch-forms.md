@@ -1,17 +1,15 @@
 # Brief and report forms — what statiker's dispatches assume
 
-On a stack without the dispatch skill (`dispatch-guards:dispatch`),
-this file is the binding source of the forms the Composition section
-cites. FOUR forcing points depend on them — forcing point 2's test of
-what "dispatchable" means, the briefs forcing points 3 and 4 dispatch,
-and forcing point 5's verify brief, which takes the read-only tail —
-and nothing checks a brief against a form that is not there, so their
-absence is silent. On a stack that carries the skill,
-that skill wins and this file stays unloaded.
+This file is the source of the forms the Composition section cites.
+FOUR forcing points depend on them: forcing point 2's test of what
+"dispatchable" means, the briefs forcing points 3 and 4 dispatch, and
+forcing point 5's verify brief, which takes the read-only tail.
+Nothing checks a brief against them, so their absence is silent.
 
-Distilled from that skill's §1 and §2. The channel and harness
-material is deliberately absent: it describes a tool this stack does
-not have. What survives is the portable half.
+The dispatch skill (`dispatch-guards:dispatch`), where the stack has
+it, covers the rest: git safety, waiting, integrating. Its plugin also
+adds standing rules to a dispatched agent's prompt, which yield to the
+brief. Until 2026-12-14 it carried these forms as well.
 
 ## Decision-complete — the test forcing point 2 resolves to
 

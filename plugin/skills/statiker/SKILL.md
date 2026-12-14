@@ -19,10 +19,12 @@ contexts, dispatched.
 
 ## Composition
 
-- **dispatch skill** (`dispatch-guards:dispatch`): the brief form and
-  the decision-complete test (§1), report forms and brief tails (§2).
-  Load it before the first dispatch. Where the stack has no skill
-  system, `references/dispatch-forms.md` is the binding source.
+- **dispatch skill** (`dispatch-guards:dispatch`): what a brief
+  settles, shared-copy git safety, how reports come back. Load it
+  before the first dispatch.
+- **`references/dispatch-forms.md`**, always: the decision-complete
+  test, the read-only tail and the report form this skill's briefs
+  use. On a stack without the dispatch skill it is the whole source.
 - **executor skill** (`dispatch-guards:executor`): cited by every
   implementation brief, never by attack or verify briefs.
 - The operator corpus carries the evidence ethics where the stack has
@@ -135,11 +137,11 @@ is never fixed inside a unit.
 
 ## [READY] and the lock (forcing point 2)
 
-The design is done when a decision-complete brief (dispatch skill
-§1) could be written for every unit. If writing one would need a
-decision, keep designing. Before [READY], re-read the intent once:
-a design that meets the head but not the intent is the drift the
-head exists to catch.
+The design is done when a decision-complete brief
+(`references/dispatch-forms.md`) could be written for every unit. If
+writing one would need a decision, keep designing. Before [READY],
+re-read the intent once: a design that meets the head but not the
+intent is the drift the head exists to catch.
 
 **Units.** Cut them small: a unit one implementer builds and checks
 in one sitting, so each round attacks less. Each unit records:
@@ -199,7 +201,8 @@ about to change grades a stale object.
   <a path outside every repo>`;
 - the scope (the whole design) and the settled list:
   `statiker_store.py settled --record <jsonl>`, pasted;
-- the question, and the read-only tail (dispatch skill §2).
+- the question, and the read-only tail
+  (`references/dispatch-forms.md`).
 
 Never the desk's reasoning. Record the round `add --class A --tag
 DISPATCHED`. The attacker works in its own worktree, so recording
@@ -294,7 +297,8 @@ The brief carries: the role file's absolute path
 sha, the repaired findings, the ABSENCE units, `closure`'s
 `post_closure` entries, the by-product paths the repo's checks write
 (to the file `seal-path --tracker <md> --round verify` prints, before
-dispatch), and the read-only tail. Never the desk's reasoning.
+dispatch), and the read-only tail (`references/dispatch-forms.md`).
+Never the desk's reasoning.
 
 On return, in the same turn: check the verifier's resolution pair (a
 path inside the copy, the original outside it; otherwise the leg
