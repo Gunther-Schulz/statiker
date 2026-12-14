@@ -142,7 +142,7 @@ python3 -m pytest tools/ -q     # the WHOLE suite; test_contract.py is
                                 # the reach detector over the batteries
 awk '/^---$/{c++} c>=2' plugin/skills/statiker/SKILL.md | grep -vc '^$'
                                 # body lines, a trial metric: no gate
-python3 ~/.claude/plugins/cache/skill-craft-marketplace/skill-craft/2.2.8/tools/register_lint.py \
+python3 ~/dev/Gunther-Schulz/skill-craft/plugin/tools/register_lint.py \
   --band 52 30 plugin/skills/statiker/SKILL.md
                                 # statiker's own prose band; re-derived
                                 # only with a recorded decision
