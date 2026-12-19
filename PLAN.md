@@ -1587,3 +1587,28 @@ renamed to clippy — the working title retires with the trial, the
 clippy name and repo continue. Same pattern planned for the anneal
 successor (lifted from graduated statiker; anneal-dev plugin already
 uninstalled locally 2026-08-06, repo fate parked pending successor).
+
+## Reference: the double diamond — a consideration, NOT a decision (operator, 2026-12-19)
+
+Operator, verbatim: "oh there is a name for it! … I 100% don't expect I come up with novel concepts so I have been
+trying to find the right area to look at to take ideas from. this name should be written into the statiker repo I
+think as reference."
+
+The double diamond (UK Design Council, 2005): two rounds of diverge-then-converge. Discover → Define (open up the
+problem, then narrow it), Develop → Deliver (open up solutions, then narrow to one). Statiker's free loop already
+does the second diamond's converging half (decide, attack, revise until the design stops moving). What the shape
+adds is a deliberate DIVERGE step before converging: several conceptually different candidates, including one
+bold beyond the obvious, graded against the goal before one is deepened.
+
+Evidence, a hint only: in a private blind test on 2026-12-19 (one open design question, opus, 2 runs per arm, graded
+by the desk, not the operator), both "2–3 alternatives graded against the goal" and "draft plus three
+broader/deeper rounds" beat a plain answer in both runs; the plain answers proposed only brakes, the structured
+ones also proposed what the system should actively do. Literature, opened that day: post-hoc self-correction
+degrades on tasks with a right answer (Huang et al. 2023); iterative refinement gains on open-ended tasks
+(Self-Refine, Madaan et al. 2023); a better first prompt beat post-hoc refinement; LLM ideas cluster (Si et al.
+2024), so diverging needs forced structure, not more reviewers of the same family. Iteration in statiker runs in
+the desk's own context; only the attack is a fresh context. That is the same split the double diamond implies:
+diverge and deepen inside, judge from outside.
+
+Not decided: whether a diverge step belongs in the loop, where, and at what cost. Re-open on a run where the first
+locked design was the obvious one and the attack could only polish it.
