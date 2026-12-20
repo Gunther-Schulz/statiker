@@ -112,10 +112,7 @@ Incidents, dates and earlier forms behind these rules:
 
 ## Carriers
 
-- `ITEMS.md` is written only through the lifecycle tool. An answer that
-  clears a blocker goes through `lifecycle ledger add decision
-  --question <the blocker text without its type word>`, word for word,
-  or the item stays blocked. Anything "deferred" names its item id in
+- `ITEMS.md` is plain markdown (the lifecycle tool was retired 2026-12-20). An answer that clears a blocker is recorded as a decision line in `LEDGER.md` quoting the blocker text, or the item stays blocked. Anything "deferred" names its item id in
   the same sentence.
 - `BACKLOG.md` is deleted; its line citations resolve with
   `git cat-file -p a115998c | sed -n '<a>,<b>p'`. The items'
