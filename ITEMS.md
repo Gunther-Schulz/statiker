@@ -325,3 +325,27 @@ goal: UNKNOWN
 write-set: plugin/skills/statiker/SKILL.md, plugin/skills/statiker/scripts/statiker_store.py
 done-criterion: a run's record holds the job brief before its first cycle, with a hard case and the examples it read named
 evidence: stellwerk docs/work/B118-design-trial/job-brief.md, RESULT.md
+
+## st-103
+grade: PROPOSED
+requirement: PROPOSED 2026-12-24 — an anchor outside the AI: checks with known answers. Each run names at least one check whose right answer is known before the run (real data with a known outcome, a planted defect the design must catch, a past incident replayed), and the verify leg reports it. Without one, every judge in the run is the same model and the run improves toward what the model thinks is good. Basis: the stellwerk B118 UI trial left its key outcome ("adopted wrong or uninformed") unchanged at 3 in every arm because nothing measured it against known answers; the corpus test found the one real flaw only after the design ran against a real database (dotfiles claude/records/corpus-test-2026-12, Results 8 and 11). From the stellwerk desk discussion 2026-12-24 (session 3432cf06); not built.
+goal: UNKNOWN
+write-set: plugin/skills/statiker/SKILL.md
+done-criterion: a run's record names a known-answer check before its first cycle and the verify verdict reports its result
+evidence: stellwerk docs/work/B118-design-trial/RESULT.md (numbers table, Limits); stellwerk BOARD.md B126 item 2
+
+## st-104
+grade: PROPOSED
+requirement: PROPOSED 2026-12-24 — a review between runs by a reader who did not run it, asking the operator's generic questions: which number did not move, what is the simpler shape, which gap has no solution yet, which limit holds for every judge, what did the run cost, does a lesson apply elsewhere; and a test whether such a reader, asked right after a confident answer, finds what the operator's pushes found. Basis: on 2026-12-24 the operator's pushes (look deeper, second turn, gaps without solutions, does this apply elsewhere) needed no domain knowledge and each found something real that the desk's own review had missed (stellwerk LEDGER 2026-12-24; plan ui-design-loop-plan-2026-12-23.md "Review between sections"). Not built.
+goal: UNKNOWN
+write-set: plugin/skills/statiker/SKILL.md
+done-criterion: a run's close is followed by a fresh-reader review whose findings are recorded, and one past run is replayed to see whether the reader finds what the operator found
+evidence: stellwerk LEDGER.md 2026-12-24 OPERATOR lines; stellwerk BOARD.md B127
+
+## st-105
+grade: PROPOSED
+requirement: PROPOSED 2026-12-24 — statiker's loop becomes an instance of one shared quality-loop skill (stellwerk B128: job brief, examples, calibrated judges, known-answer checks, reading rule first, small cycles with a stop rule, build then gate, which step found what, patterns kept, one operator pick as calibration), keeping only the forcing points st-101 shows to pay, and a run's winning patterns are kept for the next run. Replaces statiker's own loop rather than adding a parallel one. Waits for the stellwerk UI section 2, the skeleton's second test. Not built.
+goal: UNKNOWN
+write-set: plugin/skills/statiker/**
+done-criterion: one code task run through the shared skill against a plain arm with the same brief, judged by the B118 method
+evidence: stellwerk BOARD.md B128; st-101, st-102
