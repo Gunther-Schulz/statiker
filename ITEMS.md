@@ -317,3 +317,11 @@ goal: UNKNOWN
 write-set: plugin/skills/statiker/scripts/statiker_record.py, plugin/skills/statiker/SKILL.md
 done-criterion: a run's close lists each finding with its forcing point and cost, and the yield per forcing point over runs is readable from the record
 evidence: stellwerk docs/work/B118-design-trial/RESULT.md "Which step found what"
+
+## st-102
+grade: PROPOSED
+requirement: PROPOSED 2026-12-24 — widen the requirement head into a job brief before any design: the use moment by moment (who calls the code, each step, the failure moments), what is fixed, real data with one named hard case, and a few examples of well-built prior art (own repos, ~/dev/reference) read before designing; it states the job, never a solution, and every arm of a comparison (st-101) gets the same brief. Basis: in the stellwerk B118 UI trial the job brief plus good examples gave the biggest gain at the lowest cost, all three arms reaching the same main idea from it (docs/work/B118-design-trial/RESULT.md "Which step found what"; form: docs/work/B118-design-trial/job-brief.md). Operator asked whether it is an angle for statiker (stellwerk desk session 3432cf06); not built.
+goal: UNKNOWN
+write-set: plugin/skills/statiker/SKILL.md, plugin/skills/statiker/scripts/statiker_store.py
+done-criterion: a run's record holds the job brief before its first cycle, with a hard case and the examples it read named
+evidence: stellwerk docs/work/B118-design-trial/job-brief.md, RESULT.md
