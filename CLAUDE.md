@@ -7,7 +7,8 @@ Incidents, dates and earlier forms behind these rules:
 
 - **Single home.** `plugin/skills/statiker/SKILL.md` is the only home of
   the operational text: no spec layer, no render chain. Edit it
-  directly, after invoking the skill-craft skill.
+  directly, after reading skill-craft's SKILL.md in its repo (the
+  plugin is switched off since 2026-12-27).
 - **PLAN.md is the design record.** Settled decisions are not re-opened
   without new evidence.
 - **Skill text states current decisions plainly**, as if final: no
