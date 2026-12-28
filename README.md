@@ -1,5 +1,11 @@
 # Statiker
 
+> **Retired, 28 December 2026.** You gave statiker one goal, and it had the AI investigate, design and attack its own design until it held, before anything was built.
+>
+> *In Anthropic's examples, 5.6 runs those cycles by itself, but mostly where it had something to measure against.*
+>
+> (Opus 5.6, that is. Written with Claude Code; the examples: [Getting the most out of Opus 5.6](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/).)
+
 A thin design/investigation skill for Claude Code: certify the
 design will bear load *before* construction (the name is German —
 the structural engineer who signs off on load-bearing calculations).
