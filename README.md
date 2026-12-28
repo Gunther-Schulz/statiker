@@ -4,6 +4,8 @@
 >
 > It may still help where nothing can be measured early and a mistake is hard to undo: moving data, changing how the parts of a system fit together, a plan that others will build from. What we would keep first is the fresh reader who attacks the design before anything is built. That is a judgement, not a result: we have not counted what each step finds.
 >
+> Statiker is the planned successor to clippy, but not ready to take over: in use, clippy has done better so far.
+>
 > (Written with Claude Code.)
 
 A thin design/investigation skill for Claude Code: certify the
