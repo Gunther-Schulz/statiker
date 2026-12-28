@@ -1,10 +1,10 @@
 # Statiker
 
-> **Retired, 28 December 2026.** You gave statiker one goal, and it had the AI investigate, design and attack its own design until it held, before anything was built.
+> **Paused, December 2026.** For most work you no longer need statiker: in [Anthropic's examples](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/), Opus 5.6 goes through rounds of design and checking by itself, mostly where it has something to measure against.
 >
-> *In Anthropic's examples, 5.6 runs those cycles by itself, but mostly where it had something to measure against.*
+> It may still help where nothing can be measured early and a mistake is hard to undo: moving data, changing how the parts of a system fit together, a plan that others will build from. What we would keep first is the fresh reader who attacks the design before anything is built. That is a judgement, not a result: we have not counted what each step finds.
 >
-> (Opus 5.6, that is. Written with Claude Code; the examples: [Getting the most out of Opus 5.6](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/).)
+> (Written with Claude Code.)
 
 A thin design/investigation skill for Claude Code: certify the
 design will bear load *before* construction (the name is German —
@@ -24,10 +24,7 @@ fixed cycles, no ceremony — held by five forcing points:
 5. **Verify = executed, isolated, against the recorded
    requirement.**
 
-Status: **trial**. Statiker is the designated successor to
-[clippy](https://github.com/Gunther-Schulz/coding-clippy) and is
-being validated on real development work; clippy remains the stable
-tool meanwhile. Design rationale and succession plan: `PLAN.md`.
+Design rationale: `PLAN.md`.
 
 Note: statiker composes with the dispatch-guards plugin and, where
 present, an operator instruction corpus — citing rather than
