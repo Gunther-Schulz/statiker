@@ -2,7 +2,7 @@
 
 > **Paused, December 2026.** For most work you no longer need statiker: in [Anthropic's examples](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/), Opus 5.6 goes through rounds of design and checking by itself, mostly where it has something to measure against.
 >
-> It may still help where nothing can be measured early and a mistake is hard to undo: moving data, changing how the parts of a system fit together, a plan that others will build from. What we would keep first is the fresh reader who attacks the design before anything is built. That is a judgement, not a result: we have not counted what each step finds.
+> It may still help where nothing can be measured early and a mistake is hard to undo: moving data, changing how the parts of a system fit together, a plan that others will build from. What we would keep first is the fresh reader who attacks the design before anything is built. That is a judgement, not a result: in two small trials of ours it found no more than a plain request to the same model.
 >
 > Statiker is the planned successor to clippy, but not ready to take over: in use, clippy has done better so far.
 >
